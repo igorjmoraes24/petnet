@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PetNet 🐾</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- TELA DE LOGIN -->
+<div id="login-screen" class="auth-container">
+    <form id="login-form" class="card">
+        <h2>PetNet 🐾</h2>
+        <p class="subtitle">Acesse sua conta para gerenciar seus pets</p>
+
+        <div id="login-error" class="alert-error hidden"></div>
+
+        <label>
+            E-mail
+            <input type="email" id="email" placeholder="seu@email.com" required />
+        </label>
+
+        <label>
+            Senha
+            <input type="password" id="senha" placeholder="••••••••" required />
+        </label>
+
+        <button type="submit">Entrar</button>
+    </form>
+</div>
+
+<!-- DASHBOARD DE PETS -->
+<div id="dashboard-screen" class="dashboard hidden">
+    <header class="topbar">
+        <h1>PetNet 🐾</h1>
+        <div class="user-info">
+            <span>Olá, <strong id="user-name"></strong></span>
+            <button id="logout-btn" class="btn-outline">Sair</button>
+        </div>
+    </header>
+
+    <div id="dash-error" class="alert-error hidden"></div>
+
+    <section class="card">
+        <h3>Cadastrar Novo Pet</h3>
+        <form id="pet-form" class="pet-form">
+            <input type="text" id="pet-nome" placeholder="Nome do pet" required />
+            <input type="text" id="pet-raca" placeholder="Raça (ex: SRD, Poodle)" />
+            <select id="pet-especie">
+                <option value="CACHORRO">Cachorro</option>
+                <option value="GATO">Gato</option>
+                <option value="OUTRO">Outro</option>
+            </select>
+            <select id="pet-porte">
+                <option value="PEQUENO">Pequeno</option>
+                <option value="MEDIO" selected>Médio</option>
+                <option value="GRANDE">Grande</option>
+            </select>
+            <button type="submit">Adicionar</button>
+        </form>
+    </section>
+
+    <section id="pets-list" class="pets-grid"></section>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

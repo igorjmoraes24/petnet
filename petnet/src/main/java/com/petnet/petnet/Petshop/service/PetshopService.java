@@ -32,6 +32,10 @@ public class PetshopService {
 
         petshopExistente.setUserId(dto.getUserId());
         petshopExistente.setNome(dto.getNome());
+        petshopExistente.setEndereco(dto.getEndereco());
+        petshopExistente.setCidade(dto.getCidade());
+        petshopExistente.setCep(dto.getCep());
+        petshopExistente.setEstado(dto.getEstado());
         petshopExistente.setCnpj(dto.getCnpj());
         petshopExistente.setPhone(dto.getPhone());
         petshopExistente.setAvali(dto.getAvali());

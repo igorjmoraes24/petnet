@@ -24,6 +24,18 @@ public class Petshop {
     @Column(name = "shop_nome",nullable = false, length = 60)
     private String nome;
 
+    @Column(name = "shop_endereco", length = 60)
+    private String endereco;
+
+    @Column(name = "shop_cidade", length = 60)
+    private String cidade;
+
+    @Column(name = "shop_cep", length = 60)
+    private String cep;
+
+    @Column(name = "shop_estado", length = 60)
+    private String estado;
+
     @Column(name = "shop_cnpj",nullable = false, length = 14)
     private String cnpj;
 
@@ -42,9 +54,13 @@ public class Petshop {
     public Petshop() {
     }
 
-    public Petshop(Long id, String nome, String cnpj, Long user_id, Date datacri, String phone, Double avali) {
+    public Petshop(Long id, String nome, String endereco, String cidade, String cep, String estado, String cnpj, Long user_id, Date datacri, String phone, Double avali) {
         this.id = id;
         this.nome = nome;
+        this.endereco = endereco;
+        this.cidade = cidade;
+        this.cep = cep;
+        this.estado = estado;
         this.cnpj = cnpj;
         this.user_id = user_id;
         this.datacri = datacri;
@@ -57,6 +73,34 @@ public class Petshop {
     }
     public void setNome(String nome) {
         this.nome = nome;
+    }
+
+    public String getEndereco() {
+        return endereco;
+    }
+    public void setEndereco(String endereco) {
+        this.endereco = endereco;
+    }
+
+    public String getCidade() {
+        return cidade;
+    }
+    public void setCidade(String cidade) {
+        this.cidade = cidade;
+    }
+
+    public String getCep() {
+        return cep;
+    }
+    public void setCep(String cep) {
+        this.cep = cep;
+    }
+
+    public String getEstado() {
+        return estado;
+    }
+    public void setEstado(String estado) {
+        this.estado = estado;
     }
 
     public Long getId() {
