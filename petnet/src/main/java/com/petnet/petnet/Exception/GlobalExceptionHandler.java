@@ -47,13 +47,20 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleDatabaseIntegrity(DataIntegrityViolationException ex) {
         String mensagem = "Erro de integridade no banco de dados. Verifique chaves estrangeiras ou dados duplicados.";
 
-        if (ex.getRootCause() != null && ex.getRootCause().getMessage() != null) {
-            String causa = ex.getRootCause().getMessage();
-            if (causa.contains("unique constraint")) {
-                mensagem = "Já existe um registro cadastrado com esses dados únicos (E-mail, CNPJ ou Telefone).";
-            } else if (causa.contains("foreign key constraint")) {
-                mensagem = "O ID informado para o relacionamento não existe no banco de dados.";
-            }
+        String sqlState = null;
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.sql.SQLException sql) { sqlState = sql.getSQLState(); if (sqlState != null) break; }
+        }
+        if (sqlState != null) {
+            mensagem = switch (sqlState) {
+                case "23502" -> "Um campo obrigatório recebeu valor nulo.";
+                case "23503" -> "O registro possui um relacionamento inválido ou ainda está sendo utilizado.";
+                case "23505" -> "Já existe um registro com uma chave única igual (e-mail, telefone, CNPJ ou identificador).";
+                case "23514" -> "O banco rejeitou uma restrição de validação.";
+                case "22001" -> "Um texto excedeu o tamanho aceito pelo banco.";
+                default -> mensagem;
+            };
+            mensagem += " Código PostgreSQL: " + sqlState + ".";
         }
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, mensagem);
@@ -70,6 +77,9 @@ public class GlobalExceptionHandler {
         problem.setProperty("timestamp", Instant.now());
         return problem;
     }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ProblemDetail handleJson(org.springframework.http.converter.HttpMessageNotReadableException ex){return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Formato JSON ou valor de campo inválido.");}
 
     //Validação (HTTP 400)
     @ExceptionHandler(MethodArgumentNotValidException.class)

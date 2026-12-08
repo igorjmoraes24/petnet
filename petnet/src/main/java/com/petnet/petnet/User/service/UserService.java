@@ -24,10 +24,11 @@ public class UserService {
     }
 
     public List<User> showAllUsers() {
-        return userRepository.findAll();
+        return List.of(buscarPorId(SecurityUtils.getAuthenticatedUser().getId()));
     }
 
     public User buscarPorId(Long id) {
+        if(!SecurityUtils.getAuthenticatedUser().getId().equals(id))throw new ForbiddenException("Perfil de outra conta.");
         return userRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Usuario não encontrado com o ID: " + id));
     }
@@ -35,6 +36,7 @@ public class UserService {
     @Transactional
     public User salvar(User user) {
         // Regra de Negócio: Não permite cadastrar e-mails duplicados
+        validar(user,true);user.setId(null);user.setDatacri(new java.util.Date());
         if (userRepository.findByEmail(user.getEmail()).isPresent()) {
             throw new RulesException("Já existe um usuário cadastrado com este e-mail!");
         }
@@ -52,6 +54,7 @@ public class UserService {
                 throw new ForbiddenException("Você não tem permissão para alterar os dados de outro usuário.");
             }
 
+            validar(dto,false);
             User userExistente = buscarPorId(id);
 
             userExistente.setNome(dto.getNome());
@@ -65,6 +68,7 @@ public class UserService {
             return userRepository.save(userExistente);
         }
 
+    private void validar(User u,boolean novo){if(u.getNome()==null||u.getNome().isBlank()||u.getNome().length()>255||u.getEmail()==null||!u.getEmail().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")||u.getEmail().length()>255||u.getPhone()==null||!u.getPhone().matches("[1-9][0-9]{9,10}")||u.getEndereco()==null||u.getEndereco().isBlank()||u.getEndereco().length()>255||(novo||u.getSenha()!=null&&!u.getSenha().isBlank())&&(u.getSenha()==null||u.getSenha().length()<6||u.getSenha().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72))throw new RulesException("Dados da conta inválidos.");u.setEmail(u.getEmail().trim().toLowerCase(java.util.Locale.ROOT));}
     @Transactional
     public void deleteUser(Long id) {
         User usuarioLogado = SecurityUtils.getAuthenticatedUser();

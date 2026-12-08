@@ -7,32 +7,24 @@ import java.util.Date;
 @Table(name = "pets")
 public class Pet {
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.IDENTITY,
-            generator = "pet_seq_generator"
-    )
-    @SequenceGenerator(
-            name = "pet_seq_generator",
-            sequenceName = "pet_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "pet_id")
     private Long id;
 
     @Column(name = "user_tutor_id")
     private Long user_id;
 
-    @Column(name = "pet_nome",nullable = false, length = 60)
+    @Column(name = "pet_nome",nullable = false, length = 255)
     private String nome_pet;
 
-    @Column(name = "pet_observacoes_medicas", length = 200)
+    @Column(name = "pet_observacoes_medicas", columnDefinition = "text")
     private String observ;
 
     @Column(name = "pet_peso")
     private Double peso;
 
     @Column(name = "pet_datanasc")
-    private Date nasc;
+    private java.time.LocalDate nasc;
 
     @Column(name = "pet_especie")
     private String especie;
@@ -43,7 +35,7 @@ public class Pet {
     public Pet() {
     }
 
-    public Pet(Long user_id, String nome_pet, String observ, Double peso, Date nasc, String especie, String raca) {
+    public Pet(Long user_id, String nome_pet, String observ, Double peso, java.time.LocalDate nasc, String especie, String raca) {
         this.user_id = user_id;
         this.nome_pet = nome_pet;
         this.observ = observ;
@@ -88,10 +80,10 @@ public class Pet {
         this.peso = peso;
     }
 
-    public Date getNasc() {
+    public java.time.LocalDate getNasc() {
         return nasc;
     }
-    public void setNasc(Date nasc) {
+    public void setNasc(java.time.LocalDate nasc) {
         this.nasc = nasc;
     }
 

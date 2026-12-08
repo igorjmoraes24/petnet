@@ -8,19 +8,11 @@ import jakarta.persistence.*;
 public class Servico {
 
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.IDENTITY,
-            generator = "servico_seq_generator"
-    )
-    @SequenceGenerator(
-            name = "servico_seq_generator",
-            sequenceName = "servico_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "serv_id")
     private Long id;
 
-    @Column(name = "serv_nome", length = 200)
+    @Column(name = "serv_nome", length = 100)
     private String serv_nome;
 
     public Servico() {

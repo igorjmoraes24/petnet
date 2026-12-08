@@ -1,5 +1,7 @@
 package com.petnet.petnet.User.model;
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -13,31 +15,23 @@ import java.util.List;
 public class User implements UserDetails {
 
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.IDENTITY,
-            generator = "user_seq_generator"
-    )
-    @SequenceGenerator(
-            name = "user_seq_generator",
-            sequenceName = "user_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id")
     private Long id;
 
-    @Column(name = "user_nome", nullable = false, length = 60)
+    @Column(name = "user_nome", nullable = false, length = 255)
     private String nome;
 
-    @Column(name = "user_email", nullable = false, unique = true, length = 80)
+    @Column(name = "user_email", nullable = false, unique = true, length = 255)
     private String email;
 
     @Column(name = "user_senha", nullable = false, length = 255)
     private String senha;
 
-    @Column(name = "user_telefone", nullable = false, unique = true, length = 11)
+    @Column(name = "user_telefone", nullable = false, unique = true, length = 255)
     private String phone;
 
-    @Column(name = "user_endereco", nullable = false, length = 60)
+    @Column(name = "user_endereco", nullable = false, length = 255)
     private String endereco;
 
     @Column(name = "user_datacri", nullable = false)
@@ -51,6 +45,7 @@ public class User implements UserDetails {
     }
 
     @Override
+    @JsonIgnore
     public String getPassword() {
         return this.senha;
     }
@@ -104,6 +99,7 @@ public class User implements UserDetails {
         this.email = email;
     }
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     public String getSenha() {
         return senha;
     }

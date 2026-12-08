@@ -8,25 +8,17 @@ import java.util.Date;
 @Table(name = "pedidos")
 public class Order {
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.IDENTITY,
-            generator = "pedido_seq_generator"
-    )
-    @SequenceGenerator(
-            name = "pedido_seq_generator",
-            sequenceName = "pedido_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "pedi_id")
     private Long id;
 
     @Column(name = "user_tutor_id", nullable = false)
     private Long user_id;
 
-    @Column(name = "pet_id", nullable = false)
+    @Column(name = "pet_id")
     private Long pet_id;
 
-    @Column(name = "serv_id", nullable = false)
+    @Column(name = "serv_id")
     private Long serv_id;
 
     public enum PediStatus {
@@ -39,6 +31,7 @@ public class Order {
     @Column(name = "pedi_status", nullable = false)
     private Order.PediStatus status;
 
+    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "pedi_datacri", nullable = false)
     private Date datacri;
 

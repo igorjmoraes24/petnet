@@ -45,8 +45,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/users").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/servicos", "/api/servicos/**").denyAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/servicos/**").denyAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/servicos/**").denyAll()
                         .anyRequest().authenticated()
                 )
+                .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex)->res.setStatus(401)))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

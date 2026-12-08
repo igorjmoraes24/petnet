@@ -9,31 +9,23 @@ import java.util.Date;
 @Table(name = "pet_shops")
 public class Petshop {
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.IDENTITY,
-            generator = "shop_seq_generator"
-    )
-    @SequenceGenerator(
-            name = "shop_seq_generator",
-            sequenceName = "shop_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "shop_id")
     private Long id;
 
-    @Column(name = "shop_nome",nullable = false, length = 60)
+    @Column(name = "shop_nome",nullable = false, length = 100)
     private String nome;
 
-    @Column(name = "shop_endereco", length = 60)
+    @Column(name = "shop_endereco", length = 255)
     private String endereco;
 
-    @Column(name = "shop_cidade", length = 60)
+    @Column(name = "shop_cidade", length = 255)
     private String cidade;
 
-    @Column(name = "shop_cep", length = 60)
+    @Column(name = "shop_cep", length = 255)
     private String cep;
 
-    @Column(name = "shop_estado", length = 60)
+    @Column(name = "shop_estado", length = 255)
     private String estado;
 
     @Column(name = "shop_cnpj",nullable = false, length = 14)
@@ -50,6 +42,11 @@ public class Petshop {
 
     @Column(name = "shop_avaliacao")
     private Double avali;
+
+    @Transient
+    private java.util.List<Long> tipos;
+    public java.util.List<Long> getTipos(){return tipos;}
+    public void setTipos(java.util.List<Long> tipos){this.tipos=tipos;}
 
     public Petshop() {
     }

@@ -1,55 +1,20 @@
 package com.petnet.petnet.Order.service;
-
-
-import com.petnet.petnet.Exception.NotFoundException;
+import com.petnet.petnet.Exception.*;
 import com.petnet.petnet.Order.model.Order;
 import com.petnet.petnet.Order.repository.OrderRepository;
-import com.petnet.petnet.Servico.model.Servico;
-import com.petnet.petnet.Servico.repository.ServicoRepository;
+import com.petnet.petnet.security.SecurityUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
-
 @Service
 public class OrderService {
     private final OrderRepository orderRepository;
-    private final ServicoRepository servicoRepository;
-
-    public OrderService(OrderRepository orderRepository, ServicoRepository servicoRepository) {
-        this.orderRepository = orderRepository;
-        this.servicoRepository = servicoRepository;
-    }
-
-    public List<Order> showAllOrders() {
-        return orderRepository.findAll();
-    }
-
-    public Order buscarPedidoPorId(Long id) {
-        return orderRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Pedido não encontrado com o ID: " + id));
-    }
-
-    @Transactional
-    public Order salvar(Order order) {
-        return orderRepository.save(order);
-    }
-
-    @Transactional
-    public Order updateOrder(Long id, Order dto) {
-        Order orderExistente = buscarPedidoPorId(id);
-
-        orderExistente.setUserId(dto.getUserId());
-        orderExistente.setPetId(dto.getPetId());
-        orderExistente.setPediStatus(dto.getPediStatus());
-        orderExistente.setDatacri(dto.getDatacri());
-
-        return orderRepository.save(orderExistente);
-    }
-
-    @Transactional
-    public void deleteOrder(Long id) {
-        Order order = buscarPedidoPorId(id);
-        orderRepository.delete(order);
-    }
+    private final FluxoService fluxo;
+    public OrderService(OrderRepository orderRepository,FluxoService fluxo){this.orderRepository=orderRepository;this.fluxo=fluxo;}
+    private Long uid(){return SecurityUtils.getAuthenticatedUser().getId();}
+    public List<Order> showAllOrders(){return orderRepository.findAll().stream().filter(o->uid().equals(o.getUserId())).toList();}
+    public Order buscarPedidoPorId(Long id){var o=orderRepository.findById(id).orElseThrow(()->new NotFoundException("Pedido não encontrado."));if(!uid().equals(o.getUserId()))throw new ForbiddenException("Pedido de outro tutor.");return o;}
+    @Transactional public Order salvar(Order o){var r=fluxo.criar(new FluxoService.NovoPedido(List.of(new FluxoService.Item(o.getPetId(),o.getServ_id())),null,""));return buscarPedidoPorId(((Number)r.get("id")).longValue());}
+    @Transactional public Order updateOrder(Long id,Order dto){if(dto.getPediStatus()!=Order.PediStatus.CANCELADO)throw new RulesException("Use as operações de propostas e serviços para alterar o status.");fluxo.cancelar(id);return buscarPedidoPorId(id);}
+    @Transactional public void deleteOrder(Long id){throw new RulesException("Use o cancelamento para preservar o histórico.");}
 }
