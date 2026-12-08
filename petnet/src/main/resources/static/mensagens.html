@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PetNet - Mensagens</title>
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body data-pagina="mensagens">
+    <header class="topo" id="topo"></header>
+    <main class="pagina-chat">
+        <div class="chat-layout" id="chat-layout">
+            <aside class="card chat-lista" aria-labelledby="titulo-conversas">
+                <div class="chat-lista-topo">
+                    <h1 id="titulo-conversas">Mensagens</h1>
+                    <p class="sub">Converse com tutores e pet shops sobre cada pedido.</p>
+                </div>
+                <ul class="chat-conversas" id="chat-conversas" aria-busy="true"></ul>
+            </aside>
+            <section class="card chat-painel" id="chat-painel" aria-label="Conversa"></section>
+        </div>
+    </main>
+    <script src="script.js"></script>
+</body>
+
+</html>

@@ -92,18 +92,16 @@ public class FluxoService {
     @Transactional public Map<String,Object> propor(Long id,NovaOferta req){
         var p=travar(id);exigir(estado(p,"ABERTO"),"Pedido não está mais aberto.");permitir(numero(p,"user_tutor_id")!=uid());
         exigir(req!=null && req.shopId()!=null,"Escolha um estabelecimento.");var l=loja(req.shopId());
-        var u=um("SELECT user_nome,user_telefone FROM usuarios WHERE user_id=?",numero(p,"user_tutor_id"));
-        String phone=String.valueOf(u.get("user_telefone")).replaceAll("[^0-9]","");
-        exigir(phone.matches("[1-9][0-9]{9,10}"),"O tutor precisa atualizar o telefone com DDD.");
+        var u=um("SELECT user_nome FROM usuarios WHERE user_id=?",numero(p,"user_tutor_id"));
         String desc=texto(req.descricao(),255);exigir(!desc.isBlank(),"Descreva a oferta.");
         var anteriores=db.queryForList("SELECT * FROM ofertas WHERE pedi_id=? AND shop_id=? ORDER BY ofer_id DESC",id,req.shopId());
         Long ofertaId;
         if(!anteriores.isEmpty() && Boolean.TRUE.equals(anteriores.get(0).get("ofer_status")) && !Boolean.TRUE.equals(anteriores.get(0).get("ofer_aceita"))){
-            var pendente=anteriores.get(0);exigir(desc.equals(pendente.get("ofer_desc")),"Já existe uma proposta pendente. Use o mesmo texto para reenviar o WhatsApp ou aguarde a decisão do tutor.");ofertaId=numero(pendente,"ofer_id");
+            var pendente=anteriores.get(0);exigir(desc.equals(pendente.get("ofer_desc")),"Já existe uma proposta pendente. Converse com o tutor pelo chat do pedido ou aguarde a decisão dele.");ofertaId=numero(pendente,"ofer_id");
             l=new HashMap<>(l);l.put("shop_nome",pendente.get("ofer_shop_nome"));l.put("shop_endereco",pendente.get("ofer_shop_endereco"));l.put("shop_cidade",pendente.get("ofer_shop_cidade"));l.put("shop_estado",pendente.get("ofer_shop_estado"));l.put("shop_cep",pendente.get("ofer_shop_cep"));
         }
         else {ofertaId=db.queryForObject("INSERT INTO ofertas(shop_id,pedi_id,ofer_desc,ofer_status,ofer_aceita,ofer_shop_nome,ofer_shop_endereco,ofer_shop_cidade,ofer_shop_estado,ofer_shop_cep) VALUES (?,?,?,true,false,?,?,?,?,?) RETURNING ofer_id",Long.class,req.shopId(),id,desc,l.get("shop_nome"),l.get("shop_endereco"),l.get("shop_cidade"),l.get("shop_estado"),l.get("shop_cep"));}
-        Map<String,Object> r=new HashMap<>();r.put("id",ofertaId);r.put("telefone",phone);r.put("cliente",u.get("user_nome"));r.put("loja",l.get("shop_nome"));r.put("endereco",l.get("shop_endereco"));r.put("cidade",l.get("shop_cidade"));r.put("uf",l.get("shop_estado"));r.put("cep",l.get("shop_cep"));return r;
+        Map<String,Object> r=new HashMap<>();r.put("id",ofertaId);r.put("shopId",req.shopId());r.put("cliente",u.get("user_nome"));r.put("loja",l.get("shop_nome"));r.put("endereco",l.get("shop_endereco"));r.put("cidade",l.get("shop_cidade"));r.put("uf",l.get("shop_estado"));r.put("cep",l.get("shop_cep"));return r;
     }
     @Transactional public void decidir(Long id,Long ofertaId,boolean aceitar){
         var p=travar(id);tutor(p);exigir(estado(p,"ABERTO"),"Pedido não está aberto.");var o=oferta(id,ofertaId);exigir(Boolean.TRUE.equals(o.get("ofer_status")) && !Boolean.TRUE.equals(o.get("ofer_aceita")),"Proposta já decidida.");
