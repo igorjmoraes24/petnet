@@ -19,7 +19,8 @@ public class FluxoService {
     private final JdbcTemplate db;
     private final NotificacaoService avisos;
     private final com.petnet.petnet.Foto.service.AtendimentoFotoService fotos;
-    public FluxoService(JdbcTemplate db, NotificacaoService avisos, com.petnet.petnet.Foto.service.AtendimentoFotoService fotos) { this.db = db; this.avisos = avisos; this.fotos = fotos; }
+    private final RecorrenciaService recorrencias;
+    public FluxoService(JdbcTemplate db, NotificacaoService avisos, com.petnet.petnet.Foto.service.AtendimentoFotoService fotos, @org.springframework.context.annotation.Lazy RecorrenciaService recorrencias) { this.db = db; this.avisos = avisos; this.fotos = fotos; this.recorrencias = recorrencias; }
 
     // ---------- Avisos para a central de notificações ----------
     private static String linkTutor(Long id){return "meus-pedidos.html?pedido="+id;}
@@ -82,9 +83,12 @@ public class FluxoService {
     private List<Map<String,Object>> lista(String cond,boolean doTutor,Object... args) {
         expirarContrapropostas();
         // avaliarate: fim do prazo de 30 dias para as avaliações (só em pedidos concluídos).
-        var rows=db.queryForList("SELECT p.pedi_id AS id,p.user_tutor_id AS tutorid,p.pedi_status AS status,p.pedi_datacri AS datacri,p.pedi_agendamento AS agendamento,p.pedi_observacoes AS observacoes,p.pedi_leva_traz AS levatraz,p.pedi_concluido_em AS concluidoem,p.pedi_concluido_em + make_interval(days => "+DIAS_AVALIAR+") AS avaliarate,(p.pedi_concluido_em + make_interval(days => "+DIAS_AVALIAR+") > now()) AS podeavaliar FROM pedidos p WHERE "+cond+" ORDER BY p.pedi_id DESC",args);
+        var rows=db.queryForList("SELECT p.pedi_id AS id,p.user_tutor_id AS tutorid,p.pedi_status AS status,p.pedi_datacri AS datacri,p.pedi_agendamento AS agendamento,p.pedi_observacoes AS observacoes,p.pedi_leva_traz AS levatraz,p.pedi_concluido_em AS concluidoem,p.pedi_concluido_em + make_interval(days => "+DIAS_AVALIAR+") AS avaliarate,(p.pedi_concluido_em + make_interval(days => "+DIAS_AVALIAR+") > now()) AS podeavaliar,p.pedi_recorrencia_id AS recid,CASE WHEN p.pedi_exclusivo_ate > now() THEN p.pedi_exclusivo_ate END AS exclusivoate,CASE WHEN p.pedi_exclusivo_ate > now() THEN p.pedi_exclusivo_shop END AS exclusivoshop FROM pedidos p WHERE "+cond+" ORDER BY p.pedi_id DESC",args);
         for(var r:rows){long id=numero(r,"id"); r.put("itens",itens(id));r.put("ofertas",ofertas(id,doTutor));r.put("contatos",contatos(id,doTutor));r.put("fotos",fotos.ids(id));
-            if(!doTutor) r.put("tutor",reputacao(numero(r,"tutorid")));}
+            if(!doTutor) r.put("tutor",reputacao(numero(r,"tutorid")));
+            // Repetição: o tutor vê a dele (do pedido modelo ou do pedido criado por ela); a loja só sabe que é recorrente.
+            if(doTutor) r.put("recorrencia",recorrencias.doPedido(id,r.get("recid"))); else r.put("recorrente",r.get("recid")!=null);
+            r.remove("recid");}
         return rows;
     }
     // ---------- Contraproposta: vale 48 h; depois disso, vale o valor original ----------
@@ -137,9 +141,11 @@ public class FluxoService {
     }
 
     @Transactional public List<Map<String,Object>> meus(){return lista("p.user_tutor_id=?",true,uid());}
+    // Pedido recorrente: até pedi_exclusivo_ate, só o dono da loja da repetição vê e propõe.
+    private static final String EXCLUSIVO=" AND (p.pedi_exclusivo_ate IS NULL OR p.pedi_exclusivo_ate <= now() OR EXISTS (SELECT 1 FROM pet_shops x WHERE x.shop_id=p.pedi_exclusivo_shop AND x.shop_dono_id=?))";
     /** Pedidos em que o cliente chamou uma das lojas do usuário aparecem primeiro. Pedidos com leva e traz só aparecem para quem oferece leva e traz. */
     @Transactional public List<Map<String,Object>> disponiveis(){
-        var rows=new ArrayList<>(lista("p.pedi_status='ABERTO' AND p.user_tutor_id<>? AND (NOT p.pedi_leva_traz OR EXISTS (SELECT 1 FROM pet_shops l WHERE l.shop_dono_id=? AND l.shop_leva_traz))",false,uid(),uid()));
+        var rows=new ArrayList<>(lista("p.pedi_status='ABERTO' AND p.user_tutor_id<>? AND (NOT p.pedi_leva_traz OR EXISTS (SELECT 1 FROM pet_shops l WHERE l.shop_dono_id=? AND l.shop_leva_traz))"+EXCLUSIVO,false,uid(),uid(),uid()));
         rows.sort(Comparator.comparing(r->((List<?>)r.get("contatos")).isEmpty()));
         return rows;
     }
@@ -154,6 +160,8 @@ public class FluxoService {
         exigir(phone.matches("[1-9][0-9]{9,10}"),"Este pet shop não tem um telefone válido cadastrado.");
         var faltando=db.queryForList("SELECT DISTINCT s.serv_nome FROM pet_itens i JOIN servicos s ON s.serv_id=i.serv_id WHERE i.pedi_id=? AND NOT EXISTS (SELECT 1 FROM shop_servicos ss WHERE ss.shop_id=? AND ss.servico_id=i.serv_id AND ss.shopserv_ativo) ORDER BY s.serv_nome",String.class,id,req.shopId());
         exigir(faltando.isEmpty(),"Este pet shop não atende: "+String.join(", ",faltando)+".");
+        // Pedido recorrente reservado: se o tutor chama outra loja, a reserva acaba e o pedido abre para todas.
+        if(p.get("pedi_exclusivo_ate")!=null && !Objects.equals(p.get("pedi_exclusivo_shop")==null?null:numero(p,"pedi_exclusivo_shop"),req.shopId())) db.update("UPDATE pedidos SET pedi_exclusivo_ate=LEAST(pedi_exclusivo_ate,now()) WHERE pedi_id=?",id);
         boolean novo=db.update("INSERT INTO pedido_contatos(pedi_id,shop_id) VALUES (?,?) ON CONFLICT (pedi_id,shop_id) DO NOTHING",id,req.shopId())==1;
         var u=um("SELECT user_nome FROM usuarios WHERE user_id=?",uid());
         if(novo) avisos.avisar(numero(l,"shop_dono_id"),NotificacaoService.CLIENTE_CHAMOU,u.get("user_nome")+" chamou "+l.get("shop_nome")+" para "+pedidoTexto(id)+". Responda pelo chat ou envie uma proposta.",linkRecebidos(id));
@@ -177,6 +185,7 @@ public class FluxoService {
     @Transactional public Map<String,Object> propor(Long id,NovaOferta req){
         var p=travar(id);exigir(estado(p,"ABERTO"),"Pedido não está mais aberto.");permitir(numero(p,"user_tutor_id")!=uid());
         exigir(req!=null && req.shopId()!=null,"Escolha um estabelecimento.");var l=loja(req.shopId());
+        exigir(p.get("pedi_exclusivo_ate")==null || !((java.sql.Timestamp)p.get("pedi_exclusivo_ate")).toInstant().isAfter(java.time.Instant.now()) || Objects.equals(p.get("pedi_exclusivo_shop")==null?null:numero(p,"pedi_exclusivo_shop"),req.shopId()),"Este pedido recorrente está reservado para outro pet shop por enquanto.");
         var u=um("SELECT user_nome FROM usuarios WHERE user_id=?",numero(p,"user_tutor_id"));
         String desc=texto(req.descricao(),255);
         BigDecimal valor=dinheiro(req.valor(),"o valor dos serviços");

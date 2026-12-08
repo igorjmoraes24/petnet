@@ -36,6 +36,7 @@ O **PetNet** conecta tutores de pets e pet shops. O tutor monta **um pedido com 
 - **Novo pedido** com vários pets de uma vez, serviços diferentes para cada um e opção de **leva e traz**.
 - **Catálogo de pet shops** com filtros por nome, cidade e serviços. A nota de cada loja abre as **avaliações**: média, quantas de cada nota e os comentários com a resposta da loja. Dá para chamar uma loja direto com um pedido aberto.
 - **Página de cada pet shop** (`loja.html?id=…`), aberta pelo nome da loja no catálogo e nas propostas: apresentação, serviços, leva e traz, endereço, Instagram, horário de funcionamento com "aberto agora", avaliações e o botão de chamar no chat.
+- **Pedido recorrente** com o mesmo pet shop: num pedido concluído, o tutor escolhe repetir toda semana ou a cada 2, 3 ou 4 semanas. O servidor cria o próximo pedido 3 dias antes da data, com os mesmos pets e serviços. Por 48 h só a loja da repetição vê o pedido; depois ele abre para todas. O tutor pode pausar, retomar ou cancelar a repetição.
 - **Propostas** em Meus pedidos, ordenadas pelo menor total: valor, data e hora do atendimento e taxa de leva e traz. Dá para aceitar, recusar, fazer **uma contraproposta** de valor, cancelar o pedido e **avaliar** de 1 a 5 estrelas, até 30 dias depois da conclusão.
 
 **Para o pet shop**
@@ -150,6 +151,7 @@ As configurações ficam em `petnet/src/main/resources/application.properties`. 
 | `app.cors.allowed-origins` | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:5173,3000,4200` |
 | `spring.servlet.multipart.max-file-size` | — | `5MB` (fotos) |
 | `spring.sql.init.mode` | — | `always` (roda o `schema.sql` ao iniciar) |
+| `petnet.recorrencia.intervalo-ms` | `PETNET_RECORRENCIA_INTERVALO_MS` | `3600000` (a tarefa dos pedidos recorrentes roda a cada hora) |
 
 > [!IMPORTANT]
 > A chave JWT e a senha do banco que estão no arquivo servem só para desenvolvimento. Em qualquer ambiente público, troque as duas por variáveis de ambiente.
@@ -260,6 +262,10 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | `POST` | `/api/fluxo/pedidos/{id}/avaliacao/resposta` | Loja responde publicamente à avaliação (pode editar) |
 | `POST` | `/api/fluxo/pedidos/{id}/avaliar-tutor` | Loja avalia o cliente de 1 a 5 |
 | `GET` | `/api/fluxo/minha-nota` | Média e quantidade de notas que o tutor recebeu |
+| `POST` | `/api/fluxo/pedidos/{id}/repetir` | Ativa (ou muda a frequência da) repetição de um pedido concluído: `{"semanas": 1-4}` |
+| `POST` | `/api/fluxo/recorrencias/{id}/pausar` | Pausa a repetição |
+| `POST` | `/api/fluxo/recorrencias/{id}/retomar` | Retoma a repetição a partir da próxima data futura |
+| `DELETE` | `/api/fluxo/recorrencias/{id}` | Cancela a repetição (os pedidos já criados continuam) |
 | `POST` | `/api/fluxo/contato` | Mensagem para a equipe (Ajuda e contato) |
 
 </details>
@@ -338,6 +344,7 @@ psql -U postgres -d petnetdev -f petnet/src/main/resources/schema.sql
 | `pets` | Pets de cada tutor |
 | `pet_shops` | Estabelecimentos, com a nota média, apresentação e Instagram |
 | `shop_horarios` | Horário de funcionamento de cada loja (um intervalo por dia da semana) |
+| `pedido_recorrencias` | Repetições de pedidos: loja, frequência em semanas, próxima data e se está ativa. Os pedidos criados guardam a repetição e até quando ficam reservados para a loja |
 | `servicos` | Serviços da plataforma (Banho, Tosa…) |
 | `shop_servicos` | Serviços que cada pet shop oferece |
 | `pedidos` | Pedidos e seu status |

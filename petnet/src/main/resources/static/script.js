@@ -22,7 +22,7 @@ const PETNET_CONFIG = {
     fluxoAceitar:["POST","fluxo/pedidos/:id/ofertas/:oferta/aceitar"], fluxoRecusar:["POST","fluxo/pedidos/:id/ofertas/:oferta/recusar"],
     fluxoContra:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta"], fluxoContraAceitar:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta/aceitar"], fluxoContraRecusar:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta/recusar"],
     fluxoCancelar:["POST","fluxo/pedidos/:id/cancelar"], fluxoConcluir:["POST","fluxo/pedidos/:id/concluir"],
-    fluxoItem:["POST","fluxo/pedidos/:id/itens/:item/concluir"], fluxoLote:["POST","fluxo/lojas/:id/concluir"], fluxoAvaliar:["POST","fluxo/pedidos/:id/avaliar"], fluxoResponder:["POST","fluxo/pedidos/:id/avaliacao/resposta"], fluxoAvaliarTutor:["POST","fluxo/pedidos/:id/avaliar-tutor"], fluxoMinhaNota:["GET","fluxo/minha-nota"], contato:["POST","fluxo/contato"],
+    fluxoItem:["POST","fluxo/pedidos/:id/itens/:item/concluir"], fluxoLote:["POST","fluxo/lojas/:id/concluir"], fluxoAvaliar:["POST","fluxo/pedidos/:id/avaliar"], fluxoRepetir:["POST","fluxo/pedidos/:id/repetir"], fluxoRecPausar:["POST","fluxo/recorrencias/:id/pausar"], fluxoRecRetomar:["POST","fluxo/recorrencias/:id/retomar"], fluxoRecCancelar:["DELETE","fluxo/recorrencias/:id"], fluxoResponder:["POST","fluxo/pedidos/:id/avaliacao/resposta"], fluxoAvaliarTutor:["POST","fluxo/pedidos/:id/avaliar-tutor"], fluxoMinhaNota:["GET","fluxo/minha-nota"], contato:["POST","fluxo/contato"],
     fluxoContatar:["POST","fluxo/pedidos/:id/contatos"], catalogo:["GET","catalogo/pet_shops"], catalogoCidades:["GET","catalogo/cidades"], catalogoAvaliacoes:["GET","catalogo/pet_shops/:id/avaliacoes"], catalogoLoja:["GET","catalogo/pet_shops/:id"], fotos:["GET","fotos"],
     chatConversas:["GET","chat/conversas"], chatNaoLidas:["GET","chat/nao-lidas"], chatAbrir:["GET","chat/pedidos/:pedido/lojas/:loja"], chatEnviar:["POST","chat/pedidos/:pedido/lojas/:loja/mensagens"],
     avisos:["GET","notificacoes"], avisosNaoLidos:["GET","notificacoes/nao-lidas"], avisoLido:["POST","notificacoes/:id/lida"], avisosLidos:["POST","notificacoes/lidas"]
@@ -1120,6 +1120,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     seta_dir: '<path d="m9 6 6 6-6 6"/>',
     imagem: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+    repetir: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
     instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
     fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
     carro: '<path d="M4 16.5V12l2.2-5h11.6l2.2 5v4.5"/><path d="M4 12h16"/><path d="M3 16.5h18"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
@@ -1224,8 +1225,8 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     if (btnAvisos && painelAvisos) {
       const listaAvisos = document.getElementById("lista-avisos");
       const todas = document.getElementById("avisos-todas");
-      const iconeAviso = { NOVA_PROPOSTA: "documento", PROPOSTA_ACEITA: "check", PROPOSTA_RECUSADA: "pedidos", OUTRA_ESCOLHIDA: "pedidos", PEDIDO_CANCELADO: "pedidos", CLIENTE_CHAMOU: "catalogo", SERVICO_CONCLUIDO: "check", NOVA_AVALIACAO: "estrela", CONTRAPROPOSTA: "conversa", CONTRAPROPOSTA_ACEITA: "check", CONTRAPROPOSTA_RECUSADA: "documento", CONTRAPROPOSTA_EXPIRADA: "relogio", FOTOS_ATENDIMENTO: "imagem", AVALIACAO_RESPONDIDA: "conversa" };
-      const tomAviso = { PROPOSTA_ACEITA: "ok", SERVICO_CONCLUIDO: "ok", NOVA_AVALIACAO: "ouro", PROPOSTA_RECUSADA: "neutro", OUTRA_ESCOLHIDA: "neutro", PEDIDO_CANCELADO: "neutro", CONTRAPROPOSTA_ACEITA: "ok", CONTRAPROPOSTA: "ouro", CONTRAPROPOSTA_EXPIRADA: "neutro", FOTOS_ATENDIMENTO: "ok", AVALIACAO_RESPONDIDA: "ouro" };
+      const iconeAviso = { RECORRENTE_LOJA: "repetir", RECORRENTE_CRIADO: "repetir", RECORRENCIA_PAUSADA: "repetir", NOVA_PROPOSTA: "documento", PROPOSTA_ACEITA: "check", PROPOSTA_RECUSADA: "pedidos", OUTRA_ESCOLHIDA: "pedidos", PEDIDO_CANCELADO: "pedidos", CLIENTE_CHAMOU: "catalogo", SERVICO_CONCLUIDO: "check", NOVA_AVALIACAO: "estrela", CONTRAPROPOSTA: "conversa", CONTRAPROPOSTA_ACEITA: "check", CONTRAPROPOSTA_RECUSADA: "documento", CONTRAPROPOSTA_EXPIRADA: "relogio", FOTOS_ATENDIMENTO: "imagem", AVALIACAO_RESPONDIDA: "conversa" };
+      const tomAviso = { RECORRENTE_LOJA: "ouro", RECORRENCIA_PAUSADA: "neutro", PROPOSTA_ACEITA: "ok", SERVICO_CONCLUIDO: "ok", NOVA_AVALIACAO: "ouro", PROPOSTA_RECUSADA: "neutro", OUTRA_ESCOLHIDA: "neutro", PEDIDO_CANCELADO: "neutro", CONTRAPROPOSTA_ACEITA: "ok", CONTRAPROPOSTA: "ouro", CONTRAPROPOSTA_EXPIRADA: "neutro", FOTOS_ATENDIMENTO: "ok", AVALIACAO_RESPONDIDA: "ouro" };
       const quando = (iso) => {
         const min = Math.round((Date.now() - new Date(iso)) / 60000);
         if (min < 1) return "agora";
@@ -1684,6 +1685,29 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     const notaDoCliente=(p,o)=>o.tutornota!=null?`<p class="info-linha nota-dada">${icone("check")}<span>Você avaliou o cliente com ${estrelasSvg(o.tutornota)}</span></p>`
       :p.podeavaliar?`<form class="form-avaliacao form-avaliar-cliente" data-avaliar-tutor="${esc(p.id)}"><p>Como foi atender este cliente?</p>${escolhaNota("tutor-"+esc(p.id),"Nota do cliente de 1 a 5")}<p class="dica">Outros pet shops veem só a média do cliente; ele não vê a nota de cada loja. Disponível até ${esc(prazoAvaliar(p))}.</p><button class="btn btn-borda btn-pequeno" type="submit">Avaliar cliente</button></form>`:"";
     const avaliacoesLoja=(p,o)=>`${o.nota!=null?avaliacaoFeita(o,"Avaliação do cliente:","Sua resposta")+formResposta(p,o):p.podeavaliar?'<p class="dica">O cliente ainda não avaliou este atendimento.</p>':""}${notaDoCliente(p,o)}`;
+    // ---------- Pedido recorrente com o mesmo pet shop ----------
+    const diaMes=s=>{const [a,m,d]=String(s).slice(0,10).split("-");return `${d}/${m}`;};
+    const frequencia=n=>n===1?"toda semana":`a cada ${n} semanas`;
+    const reservaTexto=p=>p.exclusivoate?dataHoraTexto(p.exclusivoate):"";
+    // Tutor: ativar a repetição num pedido concluído, ou ver, pausar, retomar e cancelar a que já existe.
+    const blocoRepetir=p=>{
+      const r=p.recorrencia, aceita=(p.ofertas||[]).find(o=>o.aceita);
+      if(r){
+        const situacao=r.ativa
+          ?`O próximo pedido é criado em <strong>${esc(diaMes(r.criarEm))}</strong> para <strong>${esc(dataHoraTexto(r.proxima))}</strong>. Por 48 h, só ${esc(r.loja)} pode enviar proposta.`
+          :"Repetição pausada. Nenhum pedido novo é criado até você retomar.";
+        return `<div class="pedido-bloco repetir-bloco${r.ativa?"":" pausada"}"><h3>${icone("repetir")}Repete ${esc(frequencia(r.semanas))} com ${esc(r.loja)}</h3><p class="dica">${situacao}</p><div class="acoes">${r.ativa?botao("fluxoRecPausar",r.id,"Pausar repetição","","borda btn-pequeno"):botao("fluxoRecRetomar",r.id,"Retomar repetição","","ouro btn-pequeno","repetir")}${botao("fluxoRecCancelar",r.id,"Cancelar repetição","","perigo btn-pequeno")}</div></div>`;
+      }
+      if(p.status!=="CONCLUIDO"||!aceita)return "";
+      return `<details class="pedido-bloco repetir-det"><summary>${icone("repetir")}Repetir com ${esc(aceita.loja)}</summary>
+        <form class="form-repetir" data-repetir="${esc(p.id)}">
+          <label for="sem-${esc(p.id)}">Com que frequência?</label>
+          <div class="contra-linha"><select id="sem-${esc(p.id)}" name="semanas" required>${[1,2,3,4].map(n=>`<option value="${n}"${n===2?" selected":""}>${frequencia(n)[0].toUpperCase()+frequencia(n).slice(1)}</option>`).join("")}</select><button class="btn btn-ouro btn-pequeno" type="submit">Ativar repetição</button></div>
+          <small class="dica">Criamos o pedido com os mesmos pets e serviços 3 dias antes da data. Por 48 h só ${esc(aceita.loja)} vê o pedido; depois, outros pet shops também podem enviar proposta. Você pode pausar ou cancelar quando quiser.</small>
+        </form></details>`;
+    };
+    // Tutor: pedido criado pela repetição, ainda reservado para a loja.
+    const avisoReserva=p=>p.exclusivoate&&p.status==="ABERTO"?`<p class="info-linha reserva-linha">${icone("repetir")}<span>Pedido recorrente. Reservado para ${esc(p.recorrencia?.loja||"o seu pet shop")} até <strong>${esc(reservaTexto(p))}</strong>; depois, outros pet shops também podem enviar proposta.</span></p>`:"";
     // ---------- Fotos do atendimento ("como ficou") ----------
     const MAX_FOTOS=6;
     const galeriaFotos=(p,editavel=false)=>{
@@ -1752,11 +1776,12 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const avaliar=p.status==="CONCLUIDO"&&p.podeavaliar&&p.ofertas.some(o=>o.aceita&&o.nota==null);
         const aviso=pendentes?`<span class="selo laranja">${pendentes===1?"1 proposta":pendentes+" propostas"}</span>`:avaliar?'<span class="selo laranja">Avaliar</span>':"";
         return `<article data-ancora="${esc(p.id)}" class="card pedido-card"><details class="pedido-detalhes"${pendentes||avaliar?" open":""}><summary>${topoPedido(p,aviso+'<span class="seta-detalhes" aria-hidden="true"></span>')}</summary><div class="pedido-conteudo">
-          ${infos(p)}
+          ${infos(p)}${avisoReserva(p)}
           <div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p)}</div>
           ${galeriaFotos(p)}
           ${(p.contatos||[]).length?`<p class="chamados info-linha">${icone("catalogo")}<span>Chamados pelo catálogo: ${esc(p.contatos.map(c=>c.loja).join(", "))}</span></p><div class="acoes">${p.contatos.filter(c=>!p.ofertas.some(o=>String(o.shopid)===String(c.shopid))).map(c=>linkChat(p.id,c.shopid,"Conversar com "+c.loja)).join("")}</div>`:""}
-          <div class="pedido-bloco"><h3>Propostas</h3><div class="propostas">${p.ofertas.map(o=>oferta(p,o)).join("")||'<p class="dica">Nenhuma proposta ainda. Os pet shops da região já podem ver este pedido.</p>'}</div></div>
+          <div class="pedido-bloco"><h3>Propostas</h3><div class="propostas">${p.ofertas.map(o=>oferta(p,o)).join("")||(p.exclusivoate?'<p class="dica">Nenhuma proposta ainda. O pet shop da repetição foi avisado.</p>':'<p class="dica">Nenhuma proposta ainda. Os pet shops da região já podem ver este pedido.</p>')}</div></div>
+          ${blocoRepetir(p)}
           ${p.status==="ABERTO"?`<div class="pedido-acoes-finais">${botao("fluxoCancelar",p.id,"Cancelar pedido","","perigo btn-pequeno")}</div>`:""}
         </div></details></article>`;
       };
@@ -1775,7 +1800,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       lista.className="lista-pedidos formulario-largo";
       lista.innerHTML=!lojas.length?`<div class="card estado-vazio"><span class="estado-vazio-ic" aria-hidden="true">${icone("loja")}</span><h2>Você ainda não tem pet shop</h2><p class="sub">Cadastre seu estabelecimento para receber pedidos da sua região.</p><a class="btn btn-ouro" href="cadastrar-petshop.html">${icone("mais")}Cadastrar pet shop</a></div>`
         :ps.map(p=>`<article data-ancora="${esc(p.id)}" class="card pedido-card cartao-recebido${(p.contatos||[]).length?" ped-chamado":""}"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">
-          ${chamado(p)}${infos(p)}
+          ${p.recorrente&&p.exclusivoate?`<p class="selo-chamado"><span class="selo violeta">${icone("repetir")}Pedido recorrente</span>Cliente que você já atendeu. Só você vê este pedido até ${esc(reservaTexto(p))}.</p>`:p.recorrente?`<p class="selo-chamado"><span class="selo violeta">${icone("repetir")}Pedido recorrente</span></p>`:""}${chamado(p)}${infos(p)}
           <div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p)}</div>
           ${galeriaFotos(p)}
           <form class="form-proposta" data-propor="${esc(p.id)}" data-leva="${p.levatraz?"1":""}">
@@ -1873,6 +1898,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const f=e.target;e.preventDefault();
       if(f.hasAttribute("data-avaliar"))return executarApi("fluxoAvaliar",{id:f.dataset.avaliar},{nota:Number(f.elements.nota.value),comentario:f.elements.comentario.value},{msg,sucesso:"Avaliação registrada."});
       if(f.hasAttribute("data-responder"))return executarApi("fluxoResponder",{id:f.dataset.responder},{texto:f.elements.texto.value},{msg,sucesso:"Resposta publicada."});
+      if(f.hasAttribute("data-repetir"))return executarApi("fluxoRepetir",{id:f.dataset.repetir},{semanas:Number(f.elements.semanas.value)},{msg,sucesso:"Repetição ativada. Avisamos quando o próximo pedido for criado."});
       if(f.hasAttribute("data-avaliar-tutor"))return executarApi("fluxoAvaliarTutor",{id:f.dataset.avaliarTutor},{nota:Number(f.elements.nota.value)},{msg,sucesso:"Avaliação do cliente registrada."});
       if(f.hasAttribute("data-contra")){
         const valor=lerReais(f.elements.valor.value);

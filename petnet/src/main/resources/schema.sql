@@ -218,7 +218,25 @@ CREATE TABLE IF NOT EXISTS shop_horarios (
     CHECK (abre < fecha)
 );
 
+-- ---------- Pedido recorrente com o mesmo pet shop ----------
+-- Criada a partir de um pedido concluído. Uma tarefa do servidor cria o próximo pedido alguns dias antes de proxima_data,
+-- com os mesmos pets e serviços, exclusivo para a loja por 48 h; depois ele abre para todas.
+CREATE TABLE IF NOT EXISTS pedido_recorrencias (
+    rec_id          bigserial PRIMARY KEY,
+    user_tutor_id   bigint   NOT NULL REFERENCES usuarios(user_id) ON DELETE CASCADE,
+    shop_id         bigint   NOT NULL REFERENCES pet_shops(shop_id) ON DELETE CASCADE,
+    pedi_origem_id  bigint   NOT NULL UNIQUE REFERENCES pedidos(pedi_id) ON DELETE CASCADE,  -- pedido usado como modelo
+    semanas         smallint NOT NULL CHECK (semanas BETWEEN 1 AND 4),
+    proxima_data    timestamp NOT NULL,           -- data e hora do próximo atendimento (horário de São Paulo)
+    ativa           boolean  NOT NULL DEFAULT true,
+    rec_datacri     timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pedi_recorrencia_id  bigint REFERENCES pedido_recorrencias(rec_id) ON DELETE SET NULL;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pedi_exclusivo_shop  bigint REFERENCES pet_shops(shop_id) ON DELETE SET NULL;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pedi_exclusivo_ate   timestamptz;   -- até quando só a loja da recorrência vê o pedido
+
 -- ---------- Índices ----------
+CREATE INDEX IF NOT EXISTS petnet_recorrencias_proximas ON pedido_recorrencias (proxima_data) WHERE ativa;
 CREATE INDEX IF NOT EXISTS petnet_ofertas_avaliadas ON ofertas (shop_id, ofer_ava_data DESC) WHERE ofer_ava_nota IS NOT NULL;
 CREATE INDEX IF NOT EXISTS pedido_fotos_pedido_idx ON pedido_fotos (pedi_id, foto_id);
 CREATE INDEX IF NOT EXISTS notificacoes_usuario_idx    ON notificacoes (user_id, notif_id DESC);

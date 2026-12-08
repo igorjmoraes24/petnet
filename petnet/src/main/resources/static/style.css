@@ -977,3 +977,21 @@ main.pagina-chat{padding-top:clamp(16px,3vw,32px);padding-bottom:clamp(16px,3vw,
 .loja-situacao{white-space:normal;max-width:100%}
 .pagina-loja #lista{display:grid;gap:16px}
 .loja-coluna>.card.loja-secao,.pagina-loja #lista>.card{margin:0}
+
+/* ---------- Fase 6: pedido recorrente ---------- */
+.repetir-bloco{border:1px solid var(--borda);border-radius:var(--raio);padding:14px 16px;background:var(--violeta-suave)}
+.repetir-bloco.pausada{background:transparent}
+.repetir-bloco h3{display:flex;align-items:center;gap:8px}
+.repetir-bloco h3 .ic,.repetir-det summary .ic,.reserva-linha .ic{color:var(--violeta-texto)}
+.repetir-bloco .dica{margin:4px 0 10px}
+.repetir-det summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--violeta-texto);padding:4px 0;width:fit-content}
+.repetir-det summary::-webkit-details-marker{display:none}
+.repetir-det summary:focus-visible{outline:none;border-radius:6px;box-shadow:var(--foco)}
+.form-repetir{display:grid;gap:8px;margin-top:10px}
+.form-repetir select{width:auto;min-width:200px;margin:0}
+.reserva-linha{background:var(--violeta-suave);border-radius:var(--raio-p);padding:10px 12px}
+.selo-chamado .selo.violeta{display:inline-flex;align-items:center;gap:6px}
+.selo-chamado .selo.violeta .ic{width:14px;height:14px}
+.form-repetir .contra-linha{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.form-repetir select{padding-top:8px;padding-bottom:8px;min-height:40px}
+.selo-chamado .selo.violeta{background:var(--violeta-suave);color:var(--violeta-texto);border-color:var(--violeta-borda)}

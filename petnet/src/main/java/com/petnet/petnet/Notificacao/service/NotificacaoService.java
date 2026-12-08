@@ -33,6 +33,9 @@ public class NotificacaoService {
     public static final String CONTRAPROPOSTA_EXPIRADA = "CONTRAPROPOSTA_EXPIRADA";
     public static final String FOTOS_ATENDIMENTO = "FOTOS_ATENDIMENTO";
     public static final String AVALIACAO_RESPONDIDA = "AVALIACAO_RESPONDIDA";
+    public static final String RECORRENTE_LOJA = "RECORRENTE_LOJA";
+    public static final String RECORRENTE_CRIADO = "RECORRENTE_CRIADO";
+    public static final String RECORRENCIA_PAUSADA = "RECORRENCIA_PAUSADA";
 
     private static final int MAX_TEXTO = 300;
 
