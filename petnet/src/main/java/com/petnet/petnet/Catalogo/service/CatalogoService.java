@@ -42,6 +42,23 @@ public class CatalogoService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listar(String nome, String cidade, String uf, List<Long> servicos) {
+        return consultar(nome, cidade, uf, servicos, null);
+    }
+
+    /** Página pública de uma loja: os dados do catálogo mais apresentação, Instagram e horários. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> detalhe(Long id) {
+        var r = consultar(null, null, null, null, id);
+        if (r.isEmpty()) throw new com.petnet.petnet.Exception.NotFoundException("Pet shop não encontrado.");
+        Map<String, Object> l = r.get(0);
+        var extra = db.queryForMap("SELECT shop_descricao, shop_instagram FROM pet_shops WHERE shop_id = ?", id);
+        l.put("descricao", extra.get("shop_descricao"));
+        l.put("instagram", extra.get("shop_instagram"));
+        l.put("horarios", com.petnet.petnet.Petshop.service.PetshopService.lerHorarios(db, id));
+        return l;
+    }
+
+    private List<Map<String, Object>> consultar(String nome, String cidade, String uf, List<Long> servicos, Long somente) {
         String filtroNome = normalizar(texto(nome, 100, "Nome"));
         String filtroCidade = normalizar(texto(cidade, 255, "Cidade"));
         String filtroUf = texto(uf, 2, "UF").toUpperCase(Locale.ROOT);
@@ -74,6 +91,10 @@ public class CatalogoService {
         if (!filtroUf.isEmpty()) {
             sql.append(" AND s.shop_estado = ?");
             args.add(filtroUf);
+        }
+        if (somente != null) {
+            sql.append(" AND s.shop_id = ?");
+            args.add(somente);
         }
         if (!filtroServicos.isEmpty()) {
             // Lógica E: a loja precisa oferecer todos os serviços marcados.

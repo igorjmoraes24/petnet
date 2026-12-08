@@ -35,10 +35,11 @@ O **PetNet** conecta tutores de pets e pet shops. O tutor monta **um pedido com 
 - Cadastro de pets com espécie, raça, peso, data de nascimento, informações médicas e **foto**.
 - **Novo pedido** com vários pets de uma vez, serviços diferentes para cada um e opção de **leva e traz**.
 - **Catálogo de pet shops** com filtros por nome, cidade e serviços. A nota de cada loja abre as **avaliações**: média, quantas de cada nota e os comentários com a resposta da loja. Dá para chamar uma loja direto com um pedido aberto.
+- **Página de cada pet shop** (`loja.html?id=…`), aberta pelo nome da loja no catálogo e nas propostas: apresentação, serviços, leva e traz, endereço, Instagram, horário de funcionamento com "aberto agora", avaliações e o botão de chamar no chat.
 - **Propostas** em Meus pedidos, ordenadas pelo menor total: valor, data e hora do atendimento e taxa de leva e traz. Dá para aceitar, recusar, fazer **uma contraproposta** de valor, cancelar o pedido e **avaliar** de 1 a 5 estrelas, até 30 dias depois da conclusão.
 
 **Para o pet shop**
-- Cadastro de um ou mais estabelecimentos com os serviços oferecidos e, se quiser, **leva e traz** com taxa fixa.
+- Cadastro de um ou mais estabelecimentos com os serviços oferecidos, **leva e traz** com taxa fixa (opcional) e o conteúdo da **página da loja**: apresentação, Instagram e horário de funcionamento de cada dia.
 - **Pedidos recebidos**: pedidos abertos da região que a loja atende por inteiro. Os pedidos em que o cliente chamou a loja pelo catálogo aparecem destacados no topo.
 - **Meus serviços**: conclusão de cada serviço, de um pedido inteiro ou de todos os pendentes de uma vez.
 - **Fotos do atendimento**: até 6 fotos de "como ficou" por pedido, que o cliente vê no pedido e recebe aviso no sino.
@@ -195,6 +196,7 @@ petnet/
 | Entrar e criar conta | `index.html` |
 | Início | `home.html` |
 | Catálogo de pet shops | `catalogo.html` |
+| Página de um pet shop | `loja.html?id=…` |
 | Novo pedido | `pedido.html` |
 | Meus pedidos | `meus-pedidos.html` |
 | Meus pets e adicionar pet | `meus-pets.html`, `cadastrar-pet.html` |
@@ -269,6 +271,7 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | --- | --- | --- |
 | `GET` | `/api/catalogo/pet_shops` | Busca pet shops por nome, cidade e serviços |
 | `GET` | `/api/catalogo/cidades` | Cidades com pet shops cadastrados |
+| `GET` | `/api/catalogo/pet_shops/{id}` | Página pública de uma loja: dados do catálogo, apresentação, Instagram e horários |
 | `GET` | `/api/catalogo/pet_shops/{id}/avaliacoes` | Resumo e últimas 50 avaliações de uma loja, com as respostas |
 
 </details>
@@ -333,7 +336,8 @@ psql -U postgres -d petnetdev -f petnet/src/main/resources/schema.sql
 | --- | --- |
 | `usuarios` | Contas (tutor e/ou dono de pet shop) |
 | `pets` | Pets de cada tutor |
-| `pet_shops` | Estabelecimentos, com a nota média |
+| `pet_shops` | Estabelecimentos, com a nota média, apresentação e Instagram |
+| `shop_horarios` | Horário de funcionamento de cada loja (um intervalo por dia da semana) |
 | `servicos` | Serviços da plataforma (Banho, Tosa…) |
 | `shop_servicos` | Serviços que cada pet shop oferece |
 | `pedidos` | Pedidos e seu status |

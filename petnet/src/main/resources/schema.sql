@@ -205,6 +205,19 @@ ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS ofer_resposta_data  timestamptz;
 ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS ofer_tutor_nota     smallint CHECK (ofer_tutor_nota BETWEEN 1 AND 5);
 ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS ofer_tutor_data     timestamptz;
 
+-- ---------- Página pública da loja ----------
+ALTER TABLE pet_shops ADD COLUMN IF NOT EXISTS shop_descricao varchar(500);   -- texto de apresentação
+ALTER TABLE pet_shops ADD COLUMN IF NOT EXISTS shop_instagram varchar(30);    -- usuário, sem o @
+-- Horário de funcionamento: um intervalo por dia (0 = domingo … 6 = sábado). Dia sem linha = fechado.
+CREATE TABLE IF NOT EXISTS shop_horarios (
+    shop_id  bigint   NOT NULL REFERENCES pet_shops(shop_id) ON DELETE CASCADE,
+    dia      smallint NOT NULL CHECK (dia BETWEEN 0 AND 6),
+    abre     time     NOT NULL,
+    fecha    time     NOT NULL,
+    PRIMARY KEY (shop_id, dia),
+    CHECK (abre < fecha)
+);
+
 -- ---------- Índices ----------
 CREATE INDEX IF NOT EXISTS petnet_ofertas_avaliadas ON ofertas (shop_id, ofer_ava_data DESC) WHERE ofer_ava_nota IS NOT NULL;
 CREATE INDEX IF NOT EXISTS pedido_fotos_pedido_idx ON pedido_fotos (pedi_id, foto_id);

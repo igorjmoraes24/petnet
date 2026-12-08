@@ -55,6 +55,26 @@ public class Petshop {
     public java.math.BigDecimal getTaxaLeva() { return taxaLeva; }
     public void setTaxaLeva(java.math.BigDecimal taxaLeva) { this.taxaLeva = taxaLeva; }
 
+    /** Página pública da loja: apresentação (até 500 caracteres) e usuário do Instagram (sem o @). */
+    @Column(name = "shop_descricao", length = 500)
+    private String descricao;
+
+    @Column(name = "shop_instagram", length = 30)
+    private String instagram;
+
+    public String getDescricao() { return descricao; }
+    public void setDescricao(String descricao) { this.descricao = descricao; }
+    public String getInstagram() { return instagram; }
+    public void setInstagram(String instagram) { this.instagram = instagram; }
+
+    /** Horário de funcionamento: dia (0 = domingo … 6 = sábado), abre e fecha em "HH:mm". Dia ausente = fechado. Fica na tabela shop_horarios. */
+    public record Horario(Integer dia, String abre, String fecha) {}
+
+    @Transient
+    private java.util.List<Horario> horarios;
+    public java.util.List<Horario> getHorarios() { return horarios; }
+    public void setHorarios(java.util.List<Horario> horarios) { this.horarios = horarios; }
+
     @Transient
     private java.util.List<Long> tipos;
     public java.util.List<Long> getTipos(){return tipos;}

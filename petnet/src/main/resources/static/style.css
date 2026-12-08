@@ -931,3 +931,49 @@ main.pagina-chat{padding-top:clamp(16px,3vw,32px);padding-bottom:clamp(16px,3vw,
 @media (max-width:420px){.avaliacoes-resumo{grid-template-columns:1fr}}
 .info-linha .estrelas-nota .ic{color:#F2A900;width:15px;height:15px}
 .info-linha .estrelas-nota .vazia{color:var(--borda-forte)}
+
+/* ---------- Fase 5: página pública da loja ---------- */
+.loja-link{color:inherit;text-decoration:none}
+.loja-link:hover{text-decoration:underline;text-underline-offset:3px}
+.loja-link:focus-visible{outline:none;border-radius:4px;box-shadow:var(--foco)}
+.pagina-loja{display:grid;gap:16px;align-content:start}
+.pagina-loja>.msg:empty{display:none}
+.loja-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px 20px;align-items:center;padding:24px;margin:0}
+.loja-hero .loja-avatar{grid-row:auto;width:72px;height:72px;border-radius:20px;font-size:1.8rem}
+.loja-hero h1{margin:0;font-size:clamp(1.4rem,3vw,1.9rem);overflow-wrap:anywhere}
+.loja-hero-texto{display:grid;gap:8px;min-width:0}
+.loja-situacao{justify-self:start;margin:0}
+.loja-hero .loja-acao{white-space:nowrap}
+.loja-grade{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.loja-coluna{display:grid;gap:16px;min-width:0}
+.loja-secao{margin:0;padding:20px;display:grid;gap:10px}
+.loja-secao h2{margin:0;font-size:1.05rem}
+.loja-descricao{margin:0;color:var(--texto-2);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.loja-secao .loja-servicos{display:flex;flex-wrap:wrap;gap:6px}
+.loja-secao .loja-linha a{color:var(--violeta-texto);font-weight:500}
+.horarios-lista{list-style:none;margin:0;padding:0;display:grid}
+.horarios-lista li{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:var(--raio-p);font-size:.9rem;color:var(--texto-2);font-variant-numeric:tabular-nums}
+.horarios-lista li+li{border-top:1px solid var(--borda)}
+.horarios-lista li.hoje{background:var(--violeta-suave);border-color:transparent;color:var(--texto);font-weight:600}
+.horarios-lista li.hoje+li{border-color:transparent}
+.horarios-lista small{font-weight:500;color:var(--violeta-texto)}
+@media (max-width:860px){.loja-grade{grid-template-columns:1fr}}
+@media (max-width:560px){.loja-hero{grid-template-columns:auto minmax(0,1fr)}.loja-hero .loja-acao,.loja-hero>.selo{grid-column:1/-1;justify-self:stretch;justify-content:center}}
+/* Campos da página da loja no cadastro */
+.pagina-loja-campo{border:0;padding:0;margin:8px 0 12px;display:grid;gap:6px}
+.pagina-loja-campo .dica{margin:0 0 4px}
+.pagina-loja-campo textarea,.pagina-loja-campo input[type=text]{margin:0 0 8px}
+.rotulo-campo{margin:4px 0 0;font-size:.9rem;font-weight:500}
+.horarios-editar{list-style:none;margin:0;padding:0;display:grid;border:1px solid var(--borda);border-radius:var(--raio)}
+.horario-linha{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;gap:10px;min-height:52px;padding:6px 12px}
+.horario-linha+.horario-linha{border-top:1px solid var(--borda)}
+.horario-dia{display:flex;align-items:center;gap:8px;margin:0;font-weight:500;font-size:.9rem;cursor:pointer}
+.horario-dia input{width:18px;height:18px;margin:0;accent-color:var(--violeta)}
+.horario-campos{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--texto-3);font-size:.88rem}
+.horario-campos input[type=time]{width:auto;min-width:110px;margin:0;padding:8px 10px}
+.horario-fechado{color:var(--texto-3);font-size:.88rem}
+@media (max-width:420px){.horario-linha{grid-template-columns:1fr}}
+.loja-hero-texto>*{grid-column:auto;grid-row:auto}
+.loja-situacao{white-space:normal;max-width:100%}
+.pagina-loja #lista{display:grid;gap:16px}
+.loja-coluna>.card.loja-secao,.pagina-loja #lista>.card{margin:0}

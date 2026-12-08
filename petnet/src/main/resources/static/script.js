@@ -23,7 +23,7 @@ const PETNET_CONFIG = {
     fluxoContra:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta"], fluxoContraAceitar:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta/aceitar"], fluxoContraRecusar:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta/recusar"],
     fluxoCancelar:["POST","fluxo/pedidos/:id/cancelar"], fluxoConcluir:["POST","fluxo/pedidos/:id/concluir"],
     fluxoItem:["POST","fluxo/pedidos/:id/itens/:item/concluir"], fluxoLote:["POST","fluxo/lojas/:id/concluir"], fluxoAvaliar:["POST","fluxo/pedidos/:id/avaliar"], fluxoResponder:["POST","fluxo/pedidos/:id/avaliacao/resposta"], fluxoAvaliarTutor:["POST","fluxo/pedidos/:id/avaliar-tutor"], fluxoMinhaNota:["GET","fluxo/minha-nota"], contato:["POST","fluxo/contato"],
-    fluxoContatar:["POST","fluxo/pedidos/:id/contatos"], catalogo:["GET","catalogo/pet_shops"], catalogoCidades:["GET","catalogo/cidades"], catalogoAvaliacoes:["GET","catalogo/pet_shops/:id/avaliacoes"], fotos:["GET","fotos"],
+    fluxoContatar:["POST","fluxo/pedidos/:id/contatos"], catalogo:["GET","catalogo/pet_shops"], catalogoCidades:["GET","catalogo/cidades"], catalogoAvaliacoes:["GET","catalogo/pet_shops/:id/avaliacoes"], catalogoLoja:["GET","catalogo/pet_shops/:id"], fotos:["GET","fotos"],
     chatConversas:["GET","chat/conversas"], chatNaoLidas:["GET","chat/nao-lidas"], chatAbrir:["GET","chat/pedidos/:pedido/lojas/:loja"], chatEnviar:["POST","chat/pedidos/:pedido/lojas/:loja/mensagens"],
     avisos:["GET","notificacoes"], avisosNaoLidos:["GET","notificacoes/nao-lidas"], avisoLido:["POST","notificacoes/:id/lida"], avisosLidos:["POST","notificacoes/lidas"]
   },
@@ -155,7 +155,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   }
   function usuarioJava(u) { return {id:String(idJava(u.id)),nome:u.nome??"",email:u.email??"",telefone:u.phone??"",endereco:{logradouro:u.endereco??""}}; }
   function petJava(p) { return {id:String(idJava(p.id)),dono:String(idJava(p.userId)),nome:p.nomePet??"",peso:p.peso??"",especie:p.especie??"",raca:p.raca??"",medico:p.observ??"",nasc:p.nasc??null}; }
-  function shopJava(p) { return {id:String(idJava(p.id)),dono:String(idJava(p.userId)),nome:p.nome??"",cnpj:p.cnpj??"",telefone:p.phone??"",tipos:(p.tipos||[]).map(String),levaTraz:!!p.levaTraz,taxaLeva:p.taxaLeva??null,avali:p.avali??null,datacri:p.datacri??null,endereco:{logradouro:p.endereco??"",cidade:p.cidade??"",uf:p.estado??"",cep:p.cep??""}}; }
+  function shopJava(p) { return {id:String(idJava(p.id)),dono:String(idJava(p.userId)),nome:p.nome??"",cnpj:p.cnpj??"",telefone:p.phone??"",tipos:(p.tipos||[]).map(String),levaTraz:!!p.levaTraz,taxaLeva:p.taxaLeva??null,descricao:p.descricao??"",instagram:p.instagram??"",horarios:p.horarios||[],avali:p.avali??null,datacri:p.datacri??null,endereco:{logradouro:p.endereco??"",cidade:p.cidade??"",uf:p.estado??"",cep:p.cep??""}}; }
   function dtoUsuario(d, criar=false) {
     const dto={nome:limitar(d.nome,255,"Nome"),email:limitar(d.email,255,"E-mail"),phone:digitos(d.telefone),endereco:limitar(d.endereco.logradouro,255,"Endereço")};
     if(!dto.endereco) throw new ErroApi(0,"Informe o endereço.");
@@ -195,7 +195,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     // Não enviar id no POST: o PostgreSQL/Hibernate gera a chave primária.
     return {userId,nomePet,observ:limitar(d.medico,200,"Observações médicas"),peso,especie,raca,nasc};
   }
-  function dtoShop(d, anterior) { return {userId:idJava(sessionStorage.getItem(USER_KEY)),nome:limitar(d.nome,100,"Nome do pet shop"),endereco:limitar(d.endereco.logradouro,255,"Endereço"),cidade:limitar(d.endereco.cidade,255,"Cidade"),cep:digitos(d.endereco.cep),estado:d.endereco.uf,cnpj:cnpjLimpo(d.cnpj),phone:digitos(d.telefone),tipos:(d.tipos||[]).map(idJava),levaTraz:!!d.levaTraz,taxaLeva:d.levaTraz?d.taxaLeva:null,avali:anterior?.avali??null,datacri:anterior?.datacri??new Date().toISOString()}; }
+  function dtoShop(d, anterior) { return {userId:idJava(sessionStorage.getItem(USER_KEY)),nome:limitar(d.nome,100,"Nome do pet shop"),endereco:limitar(d.endereco.logradouro,255,"Endereço"),cidade:limitar(d.endereco.cidade,255,"Cidade"),cep:digitos(d.endereco.cep),estado:d.endereco.uf,cnpj:cnpjLimpo(d.cnpj),phone:digitos(d.telefone),tipos:(d.tipos||[]).map(idJava),levaTraz:!!d.levaTraz,taxaLeva:d.levaTraz?d.taxaLeva:null,descricao:d.descricao,instagram:d.instagram,horarios:d.horarios,avali:anterior?.avali??null,datacri:anterior?.datacri??new Date().toISOString()}; }
   // ---------- Leva e traz (cadastro e edição do pet shop) ----------
   const reais = (v) => v == null || v === "" ? "a combinar" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   // Lê "15", "15,5" ou "1.234,56" como número; devolve NaN se inválido.
@@ -219,6 +219,48 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     if (Number.isNaN(taxa) || taxa < 0 || taxa > 500) return { erro: "Informe a taxa do leva e traz, de R$ 0 a R$ 500 (use 0 para grátis)." };
     return { levaTraz: true, taxaLeva: taxa };
   }
+  // ---------- Página pública da loja: apresentação, Instagram e horário de funcionamento ----------
+  const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  function campoPaginaLoja(k, c = {}) {
+    const porDia = new Map((c.horarios || []).map(h => [Number(h.dia), h]));
+    // Segunda primeiro, domingo por último, como numa placa de horários.
+    const linhas = [1, 2, 3, 4, 5, 6, 0].map(d => {
+      const h = porDia.get(d), aberto = !!h;
+      return `<li class="horario-linha" data-dia="${d}"><label class="horario-dia"><input type="checkbox" name="aberto-${d}"${aberto ? " checked" : ""}><span>${DIAS_SEMANA[d]}</span></label>
+        <span class="horario-campos"${aberto ? "" : " hidden"}><label class="sr-only" for="${k}-abre-${d}">${DIAS_SEMANA[d]}: abre às</label><input type="time" id="${k}-abre-${d}" name="abre-${d}" value="${esc(h?.abre || "08:00")}" step="900"><span aria-hidden="true">às</span><label class="sr-only" for="${k}-fecha-${d}">${DIAS_SEMANA[d]}: fecha às</label><input type="time" id="${k}-fecha-${d}" name="fecha-${d}" value="${esc(h?.fecha || "18:00")}" step="900"></span>
+        <span class="horario-fechado"${aberto ? " hidden" : ""}>Fechado</span></li>`;
+    }).join("");
+    return `<fieldset class="pagina-loja-campo"><legend class="titulo-secao-petshop">Página da loja</legend>
+      <p class="dica">Aparece para os clientes na página pública do pet shop. Tudo é opcional.</p>
+      <label for="${k}-descricao">Apresentação</label><textarea id="${k}-descricao" name="descricao" maxlength="500" rows="3" placeholder="Ex.: Banho e tosa com carinho desde 2015. Atendemos cães e gatos de todos os portes.">${esc(c.descricao || "")}</textarea>
+      <label for="${k}-instagram">Instagram</label><input type="text" id="${k}-instagram" name="instagram" maxlength="60" placeholder="@seupetshop" autocapitalize="none" spellcheck="false" value="${c.instagram ? "@" + esc(c.instagram) : ""}">
+      <p class="rotulo-campo" id="${k}-rotulo-horarios">Horário de funcionamento</p>
+      <ul class="horarios-editar" aria-labelledby="${k}-rotulo-horarios">${linhas}</ul>
+    </fieldset>`;
+  }
+  document.addEventListener("change", (e) => {
+    const c = e.target.closest('.horario-dia input[type="checkbox"]'); if (!c) return;
+    const li = c.closest(".horario-linha");
+    li.querySelector(".horario-campos").hidden = !c.checked;
+    li.querySelector(".horario-fechado").hidden = c.checked;
+  });
+  // Devolve {descricao, instagram, horarios} ou {erro}.
+  function lerPaginaLoja(raiz) {
+    const campo = raiz.querySelector(".pagina-loja-campo"); if (!campo) return {};
+    const descricao = campo.querySelector('[name="descricao"]').value.trim();
+    if (descricao.length > 500) return { erro: "A apresentação deve ter no máximo 500 caracteres." };
+    const instagram = campo.querySelector('[name="instagram"]').value.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/\/.*$/, "");
+    if (instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) return { erro: "Instagram inválido. Use só o nome de usuário, como @patasfelizes." };
+    const horarios = [];
+    for (const li of campo.querySelectorAll(".horario-linha")) {
+      if (!li.querySelector('input[type="checkbox"]').checked) continue;
+      const d = Number(li.dataset.dia), abre = li.querySelector(`[name="abre-${d}"]`).value, fecha = li.querySelector(`[name="fecha-${d}"]`).value;
+      if (!abre || !fecha) return { erro: `Informe o horário de ${DIAS_SEMANA[d].toLowerCase()}.` };
+      if (abre >= fecha) return { erro: `${DIAS_SEMANA[d]}: o horário de fechar precisa ser depois do de abrir.` };
+      horarios.push({ dia: d, abre, fecha });
+    }
+    return { descricao, instagram, horarios };
+  }
   async function confirmarSenha(senha) {
     const id=sessionStorage.getItem(USER_KEY);
     const r=await chamar("login",{}, {email:usuario.email,senha});
@@ -237,7 +279,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     if(["home","pet","meuspets","pedido","meus"].includes(pagina)) tarefas.push(obter("pets",petJava).then(x=>estado.pets=x).catch(e=>{if(pagina!=="meus")throw e;}));
     if(["home","meuspetshops","recebidos","meusservicos"].includes(pagina)) tarefas.push(obter("shops",shopJava).then(x=>estado.petshops=x));
     if(["pedido","meus","catalogo","petshop","meuspetshops"].includes(pagina)) tarefas.push(chamar("servicos").then(listaJava).then(xs=>estado.servicos=xs.map(x=>({id:String(idJava(x.id)),nome:String(x.servNome??"Serviço")}))).catch(e=>{if(pagina!=="meus")throw e;}));
-    if(["meus","home","catalogo"].includes(pagina)) tarefas.push(chamar("fluxoMeus").then(listaJava).then(xs=>estado.pedidos=xs));
+    if(["meus","home","catalogo","loja"].includes(pagina)) tarefas.push(chamar("fluxoMeus").then(listaJava).then(xs=>estado.pedidos=xs));
     if(["recebidos","home"].includes(pagina)) tarefas.push(chamar("fluxoDisponiveis").then(listaJava).then(xs=>estado.disponiveis=xs));
     if(pagina==="meusservicos") tarefas.push(chamar("fluxoServicos").then(listaJava).then(xs=>estado.atendimentos=xs));
     tarefas.push(chamar("fotos").then(f=>estado.fotos=f||{}).catch(()=>estado.fotos={}));
@@ -1078,6 +1120,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     seta_dir: '<path d="m9 6 6 6-6 6"/>',
     imagem: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+    instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
     fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
     carro: '<path d="M4 16.5V12l2.2-5h11.6l2.2 5v4.5"/><path d="M4 12h16"/><path d="M3 16.5h18"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
     dinheiro: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
@@ -1104,7 +1147,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     const nomeConta = contaAtual().nome || usuario.nome || USUARIO;
     const emailConta = contaAtual().email || usuario.email || "";
     const secoes = {
-      home: ["home"], catalogo: ["catalogo"], pedidos: ["meus", "pedido"], pets: ["meuspets", "pet"],
+      home: ["home"], catalogo: ["catalogo", "loja"], pedidos: ["meus", "pedido"], pets: ["meuspets", "pet"],
       perfil: ["perfil", "recebidos", "meusservicos", "meuspetshops", "petshop", "contato"]
     };
     const atual = (s) => (secoes[s] || []).includes(pagina) ? ' aria-current="page"' : "";
@@ -1684,7 +1727,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const aceitar=o.negociacao==="PENDENTE"?"":botao("fluxoAceitar",p.id,"Aceitar proposta",`data-oferta="${esc(o.id)}"`,"ouro btn-pequeno","check");
       return aceitar+botao("fluxoRecusar",p.id,"Recusar",`data-oferta="${esc(o.id)}"`,"borda btn-pequeno");
     };
-    const oferta=(p,o)=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(o.shopid)}" aria-hidden="true">${esc(iniciais(o.loja).slice(0,1))}</span><div class="proposta-topo"><strong>${esc(o.loja)}</strong>${estadoOferta(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}<p class="info-linha">${icone("local")}<span>${esc(endereco(o))}</span></p>${negociacao(o)}<div class="acoes">${acoesTutor(p,o)}${linkChat(p.id,o.shopid)}</div>${p.status==="ABERTO"&&o.pendente&&!o.aceita&&o.valor!=null&&!o.negociacao?formContra(p,o):""}${p.status==="CONCLUIDO"&&o.aceita?avaliacaoTutor(p,o):""}</div></div>`;
+    const oferta=(p,o)=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(o.shopid)}" aria-hidden="true">${esc(iniciais(o.loja).slice(0,1))}</span><div class="proposta-topo"><strong><a class="loja-link" href="loja.html?id=${encodeURIComponent(o.shopid)}">${esc(o.loja)}</a></strong>${estadoOferta(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}<p class="info-linha">${icone("local")}<span>${esc(endereco(o))}</span></p>${negociacao(o)}<div class="acoes">${acoesTutor(p,o)}${linkChat(p.id,o.shopid)}</div>${p.status==="ABERTO"&&o.pendente&&!o.aceita&&o.valor!=null&&!o.negociacao?formContra(p,o):""}${p.status==="CONCLUIDO"&&o.aceita?avaliacaoTutor(p,o):""}</div></div>`;
     const grupo=(titulo,ps,render,aberto=true)=>`<details class="grupo-det"${aberto?" open":""}><summary>${titulo} <span class="segmento-num">${ps.length}</span></summary><div class="lista-cartoes-grupo">${ps.map(render).join("")||'<p class="dica">Nenhum registro.</p>'}</div></details>`;
     // Abas segmentadas: mostra um grupo por vez.
     const abas=(id,grupos)=>{
@@ -2875,7 +2918,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       document.querySelector(".endereco-ajuda").textContent="Informe o endereço para que o cliente saiba onde será atendido.";
     }
     tiposArea.innerHTML = Object.entries(TIPOS).map(([k, v]) => `<label class="pill"><input type="checkbox" value="${esc(k)}"><span>${esc(v)}</span></label>`).join("");
-    if (API) form.querySelector('button[type="submit"]').insertAdjacentHTML("beforebegin", campoLevaTraz("ps"));
+    if (API) form.querySelector('button[type="submit"]').insertAdjacentHTML("beforebegin", campoLevaTraz("ps") + campoPaginaLoja("ps"));
 
     cnpj.oninput = () => {
       cnpj.value = formatarCnpj(cnpj.value);
@@ -2907,7 +2950,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if (!(API ? enderecoApiValido(endereco,true) : enderecoCompleto(endereco))) { msg.textContent = "Preencha o endereço completo do estabelecimento."; return; }
       if (!tipos.length) { msg.textContent = "Marque pelo menos um tipo de serviço."; return; }
 
-      const lt = API ? lerLevaTraz(form) : {};
+      const lt = API ? { ...lerLevaTraz(form), ...lerPaginaLoja(form) } : {};
       if (lt.erro) { msg.textContent = lt.erro; return; }
       if (API) {try {return await executarApi("shopCriar",{},dtoShop({nome,cnpj:cnpj.value,telefone,endereco,tipos,...lt}),{msg,sucesso:"Pet shop registrado no servidor.",destino:"meus-petshops.html"});}catch(e){feedbackApi(msg,e.message);return;}}
       const casas = ler("petnet_petshops");
@@ -3000,7 +3043,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
             </div>
             <fieldset><legend class="titulo-secao-petshop">Serviços oferecidos</legend>
             <div class="opcoes">${tiposMarcados(c.tipos)}</div></fieldset>
-            ${API ? campoLevaTraz(k, c.levaTraz, c.taxaLeva) : ""}
+            ${API ? campoLevaTraz(k, c.levaTraz, c.taxaLeva) + campoPaginaLoja(k, c) : ""}
             <div class="senha-petshop">
               <label for="${k}-senha">Senha da sua conta, para confirmar</label>
               <input type="password" id="${k}-senha" name="senha" autocomplete="current-password" required>
@@ -3103,7 +3146,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         if (temAtendimentoEmAberto(id) && (alterouEndereco || removeuServico || cnpjLimpo(anterior.cnpj) !== cnpjNumero)) {
           feedback.textContent = "Resolva as propostas e os serviços pendentes antes de alterar o endereço, CNPJ ou remover serviços oferecidos."; return;
         }
-        const lt = API ? lerLevaTraz(formEditar) : {};
+        const lt = API ? { ...lerLevaTraz(formEditar), ...lerPaginaLoja(formEditar) } : {};
         if (lt.erro) { feedbackApi(feedback, lt.erro); return; }
         if (API) {try {const dto=dtoShop({nome,cnpj,telefone,endereco,tipos,...lt},anterior);return await executarApi("shopEditar",{id},dto,{msg:feedback,senhaConfirmacao:senha,sucesso:"Pet shop atualizado no servidor."});}catch(e){feedbackApi(feedback,e.message);return;}}
         casas[indice] = { ...casas[indice], nome, cnpj, telefone, tipos, endereco };
@@ -3374,7 +3417,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
 // ---------- Catálogo de pet shops ----------
 // Filtros no servidor (nome parcial, cidade/UF, serviços com lógica E).
 // Contato: o tutor escolhe um pedido aberto compatível, o contato é registrado e a conversa com a loja abre.
-  if (pagina === "catalogo") {
+  if (pagina === "catalogo" || pagina === "loja") {
     const aviso = document.getElementById("aviso");
     const lista = document.getElementById("lista");
     const contador = document.getElementById("contador");
@@ -3382,7 +3425,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     const campoNome = document.getElementById("f-nome");
     const campoCidade = document.getElementById("f-cidade");
     const caixaServicos = document.getElementById("f-servicos");
-    if (!API) { formFiltros.hidden = true; feedbackApi(aviso, "O catálogo de pet shops funciona apenas conectado ao servidor (modo API)."); return; }
+    if (!API) { if (formFiltros) formFiltros.hidden = true; feedbackApi(aviso, "O catálogo de pet shops funciona apenas conectado ao servidor (modo API)."); return; }
 
     const dlg = document.getElementById("dlg-contato");
     const dlgTitulo = document.getElementById("dlg-titulo");
@@ -3392,11 +3435,13 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     let lojas = [];
     let consulta = 0;
 
+    if (pagina === "catalogo") {
     caixaServicos.innerHTML = estadoApi.servicos.map(s => `<label class="pill"><input type="checkbox" value="${esc(s.id)}"><span>${esc(s.nome)}</span></label>`).join("") || '<p class="dica">Nenhum serviço cadastrado.</p>';
     try {
       const cidades = listaJava(await chamar("catalogoCidades"));
       campoCidade.insertAdjacentHTML("beforeend", cidades.map(c => `<option value="${esc(c.cidade)}|${esc(c.uf || "")}">${esc(c.cidade)}${c.uf ? "/" + esc(c.uf) : ""}</option>`).join(""));
     } catch (e) { feedbackApi(aviso, e.message); }
+    }
 
     const corAvatar = (id) => "cor-" + (Math.abs([...String(id)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % 4);
     const telefoneTexto = t => { const d = digitos(t); return d.length >= 10 ? `(${d.slice(0,2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : d; };
@@ -3418,7 +3463,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const endereco = [l.endereco, l.cidade && l.uf ? `${l.cidade}/${l.uf}` : l.cidade, l.cep ? "CEP " + cepTexto(l.cep) : ""].filter(Boolean).join(" · ");
       return `<article class="card loja">
         <span class="loja-avatar ${corAvatar(l.id)}" aria-hidden="true">${esc(iniciais(l.nome).slice(0, 1))}</span>
-        <div class="loja-cabecalho"><h3>${esc(l.nome)}</h3>${l.proprio ? '<span class="selo verde">Seu pet shop</span>' : ""}</div>
+        <div class="loja-cabecalho"><h3><a class="loja-link" href="loja.html?id=${encodeURIComponent(l.id)}">${esc(l.nome)}</a></h3>${l.proprio ? '<span class="selo verde">Seu pet shop</span>' : ""}</div>
         <p class="loja-reputacao"><span class="sr-only">Avaliação: </span>${nota}<span class="ponto" aria-hidden="true"></span><span>${esc(concluidos)}</span></p>
         <div class="loja-corpo">
           <div class="loja-servicos" aria-label="Serviços oferecidos">${l.servicos.map(s => `<span class="tag-servico">${esc(s.nome)}</span>`).join("") || '<span class="dica">Nenhum serviço ativo</span>'}</div>
@@ -3456,12 +3501,14 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       } finally { if (minha === consulta) lista.removeAttribute("aria-busy"); }
     }
 
+    if (pagina === "catalogo") {
     let espera = null;
     campoNome.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(buscar, 300); });
     campoCidade.addEventListener("change", buscar);
     caixaServicos.addEventListener("change", buscar);
     formFiltros.addEventListener("reset", () => setTimeout(buscar));
     formFiltros.addEventListener("submit", e => { e.preventDefault(); clearTimeout(espera); buscar(); });
+    }
 
     function abrirContato(loja) {
       dlgTitulo.textContent = `Chamar ${loja.nome}`;
@@ -3486,6 +3533,79 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const primeiro = dlgCorpo.querySelector('input[name="pedido"]:not([disabled])'); if (primeiro) primeiro.checked = true;
       }
       dlg.showModal();
+    }
+
+    // ---------- Página pública de uma loja (loja.html?id=X) ----------
+    const hhmm = (s) => String(s || "").slice(0, 5);
+    const minutos = (s) => { const [h, m] = hhmm(s).split(":").map(Number); return h * 60 + m; };
+    // Aberto agora? Usa o relógio do aparelho do cliente.
+    function situacao(horarios) {
+      if (!horarios.length) return null;
+      const agora = new Date(), hoje = agora.getDay(), m = agora.getHours() * 60 + agora.getMinutes();
+      const h = horarios.find(x => x.dia === hoje);
+      if (h && m >= minutos(h.abre) && m < minutos(h.fecha)) return { aberto: true, texto: `Aberto agora · fecha às ${hhmm(h.fecha)}` };
+      for (let i = 0; i < 7; i++) {
+        const d = (hoje + i) % 7, prox = horarios.find(x => x.dia === d);
+        if (!prox || (i === 0 && m >= minutos(prox.abre))) continue;
+        const quando = i === 0 ? "hoje" : i === 1 ? "amanhã" : DIAS_SEMANA[d].toLowerCase();
+        return { aberto: false, texto: `Fechado agora · abre ${quando} às ${hhmm(prox.abre)}` };
+      }
+      return { aberto: false, texto: "Fechado agora" };
+    }
+    function paginaLoja(l) {
+      const nota = l.avaliacoes > 0
+        ? `<button type="button" class="ver-avaliacoes" data-avaliacoes="${esc(l.id)}" data-loja="${esc(l.nome)}">${icone("estrela", "ic-preenchido")}<strong>${l.avaliacao.toFixed(1).replace(".", ",")}</strong><span>(${l.avaliacoes} ${l.avaliacoes === 1 ? "avaliação" : "avaliações"})</span></button>`
+        : `${icone("estrela")}<span>Sem avaliações</span>`;
+      const endereco = [l.endereco, l.cidade && l.uf ? `${l.cidade}/${l.uf}` : l.cidade, l.cep ? "CEP " + cepTexto(l.cep) : ""].filter(Boolean).join(" · ");
+      const horarios = (l.horarios || []).map(h => ({ ...h, dia: Number(h.dia) }));
+      const sit = situacao(horarios);
+      const hoje = new Date().getDay();
+      const tabela = horarios.length ? `<ul class="horarios-lista">${[1, 2, 3, 4, 5, 6, 0].map(d => {
+          const h = horarios.find(x => x.dia === d);
+          return `<li${d === hoje ? ' class="hoje" aria-current="date"' : ""}><span>${DIAS_SEMANA[d]}${d === hoje ? " <small>(hoje)</small>" : ""}</span><span>${h ? `${hhmm(h.abre)} – ${hhmm(h.fecha)}` : "Fechado"}</span></li>`;
+        }).join("")}</ul>` : '<p class="dica">A loja ainda não informou o horário de funcionamento.</p>';
+      const insta = l.instagram ? `<p class="loja-linha">${icone("instagram")}<a href="https://www.instagram.com/${encodeURIComponent(l.instagram)}/" target="_blank" rel="noopener noreferrer">@${esc(l.instagram)}</a></p>` : "";
+      return `<section class="card loja-hero" aria-labelledby="loja-nome">
+          <span class="loja-avatar ${corAvatar(l.id)}" aria-hidden="true">${esc(iniciais(l.nome).slice(0, 1))}</span>
+          <div class="loja-hero-texto">
+            <h1 id="loja-nome">${esc(l.nome)}</h1>
+            <p class="loja-reputacao"><span class="sr-only">Avaliação: </span>${nota}<span class="ponto" aria-hidden="true"></span><span>${l.concluidos} ${l.concluidos === 1 ? "pedido concluído" : "pedidos concluídos"}</span></p>
+            ${sit ? `<p class="selo ${sit.aberto ? "verde" : "violeta"} loja-situacao">${esc(sit.texto)}</p>` : ""}
+          </div>
+          ${l.proprio ? '<span class="selo verde">Seu pet shop</span>' : `<button type="button" class="btn btn-ouro loja-acao" data-contatar="${esc(l.id)}">${icone("conversa")}Chamar no chat</button>`}
+        </section>
+        <div class="loja-grade">
+          <div class="loja-coluna">
+            ${l.descricao ? `<section class="card loja-secao" aria-labelledby="t-sobre"><h2 id="t-sobre">Sobre</h2><p class="loja-descricao">${esc(l.descricao)}</p></section>` : ""}
+            <section class="card loja-secao" aria-labelledby="t-servicos"><h2 id="t-servicos">Serviços</h2>
+              <div class="loja-servicos">${l.servicos.map(s => `<span class="tag-servico">${esc(s.nome)}</span>`).join("") || '<span class="dica">Nenhum serviço ativo</span>'}</div>
+              ${l.levaTraz ? `<p class="loja-linha loja-leva">${icone("carro")}<span>Leva e traz · ${Number(l.taxaLeva) ? esc(reais(l.taxaLeva)) : "grátis"}</span></p>` : ""}
+            </section>
+            <section class="card loja-secao" aria-labelledby="t-avaliacoes"><h2 id="t-avaliacoes">Avaliações</h2><div id="loja-avaliacoes"><p class="dica">Carregando avaliações…</p></div></section>
+          </div>
+          <aside class="loja-coluna">
+            <section class="card loja-secao" aria-labelledby="t-contato"><h2 id="t-contato">Endereço e contato</h2>
+              <p class="loja-linha">${icone("local")}<span>${esc(endereco || "Endereço não informado")}</span></p>
+              <p class="loja-linha">${icone("telefone")}<span>${esc(telefoneTexto(l.telefone) || "Telefone não informado")}</span></p>
+              ${insta}
+            </section>
+            <section class="card loja-secao" aria-labelledby="t-horarios"><h2 id="t-horarios">Horário de funcionamento</h2>${tabela}</section>
+          </aside>
+        </div>`;
+    }
+    async function carregarLoja() {
+      const id = new URLSearchParams(location.search).get("id");
+      if (!id || !/^\d+$/.test(id)) { lista.innerHTML = ""; lista.removeAttribute("aria-busy"); feedbackApi(aviso, "Pet shop não informado. Volte ao catálogo e escolha uma loja."); return; }
+      try {
+        const l = await chamar("catalogoLoja", { id });
+        lojas = [l];
+        document.title = `PetNet - ${l.nome}`;
+        lista.innerHTML = paginaLoja(l);
+        try { document.getElementById("loja-avaliacoes").innerHTML = avaliacoesHtml(await chamar("catalogoAvaliacoes", { id })); }
+        catch (e) { document.getElementById("loja-avaliacoes").innerHTML = `<p class="dica">${esc(e.detalhe || "Não foi possível carregar as avaliações.")}</p>`; }
+      } catch (e) {
+        lista.innerHTML = `<div class="card loja-vazia">${icone("loja")}<h2>Pet shop não encontrado</h2><p class="dica">${e.status === 404 ? "Ele pode ter sido removido. Confira o link ou procure a loja no catálogo." : esc(e.detalhe || e.message)}</p><a class="btn btn-borda btn-pequeno" href="catalogo.html">Ver o catálogo</a></div>`;
+      } finally { lista.removeAttribute("aria-busy"); }
     }
 
     async function abrirAvaliacoes(id, nome) {
@@ -3520,7 +3640,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       }
     });
 
-    await buscar();
+    if (pagina === "catalogo") await buscar(); else await carregarLoja();
   }
 
 })().catch(e=>{ console.error("PetNet: falha na inicialização", e); const p=document.createElement("p"); p.className="card"; p.setAttribute("role","alert"); p.textContent="Não foi possível inicializar o PetNet. Confira a configuração e o console do navegador."; (document.querySelector("main")||document.body).replaceChildren(p); });
