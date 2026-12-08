@@ -17,6 +17,9 @@ public class FluxoController {
     @PostMapping("/pedidos/{id}/ofertas")public Map<String,Object> propor(@PathVariable Long id,@RequestBody FluxoService.NovaOferta r){return fluxo.propor(id,r);}
     @PostMapping("/pedidos/{id}/ofertas/{oferta}/aceitar") @ResponseStatus(HttpStatus.NO_CONTENT) public void aceitar(@PathVariable Long id,@PathVariable Long oferta){fluxo.decidir(id,oferta,true);}
     @PostMapping("/pedidos/{id}/ofertas/{oferta}/recusar") @ResponseStatus(HttpStatus.NO_CONTENT) public void recusar(@PathVariable Long id,@PathVariable Long oferta){fluxo.decidir(id,oferta,false);}
+    @PostMapping("/pedidos/{id}/ofertas/{oferta}/contraproposta") @ResponseStatus(HttpStatus.NO_CONTENT) public void contrapropor(@PathVariable Long id,@PathVariable Long oferta,@RequestBody FluxoService.Contraproposta r){fluxo.contrapropor(id,oferta,r);}
+    @PostMapping("/pedidos/{id}/ofertas/{oferta}/contraproposta/aceitar") @ResponseStatus(HttpStatus.NO_CONTENT) public void aceitarContra(@PathVariable Long id,@PathVariable Long oferta){fluxo.responderContra(id,oferta,true);}
+    @PostMapping("/pedidos/{id}/ofertas/{oferta}/contraproposta/recusar") @ResponseStatus(HttpStatus.NO_CONTENT) public void recusarContra(@PathVariable Long id,@PathVariable Long oferta){fluxo.responderContra(id,oferta,false);}
     @PostMapping("/pedidos/{id}/cancelar") @ResponseStatus(HttpStatus.NO_CONTENT) public void cancelar(@PathVariable Long id){fluxo.cancelar(id);}
     @PostMapping("/pedidos/{id}/concluir") @ResponseStatus(HttpStatus.NO_CONTENT) public void concluir(@PathVariable Long id){fluxo.concluir(id,null);}
     @PostMapping("/pedidos/{id}/itens/{item}/concluir") @ResponseStatus(HttpStatus.NO_CONTENT) public void item(@PathVariable Long id,@PathVariable Long item){fluxo.concluir(id,item);}

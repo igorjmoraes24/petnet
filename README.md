@@ -33,17 +33,18 @@ O **PetNet** conecta tutores de pets e pet shops. O tutor monta **um pedido com 
 
 **Para o tutor**
 - Cadastro de pets com espécie, raça, peso, data de nascimento, informações médicas e **foto**.
-- **Novo pedido** com vários pets de uma vez e serviços diferentes para cada um.
+- **Novo pedido** com vários pets de uma vez, serviços diferentes para cada um e opção de **leva e traz**.
 - **Catálogo de pet shops** com filtros por nome, cidade e serviços. Dá para chamar uma loja direto com um pedido aberto.
-- **Propostas** em Meus pedidos: aceitar, recusar, cancelar o pedido e **avaliar** de 1 a 5 estrelas.
+- **Propostas** em Meus pedidos, ordenadas pelo menor total: valor, data e hora do atendimento e taxa de leva e traz. Dá para aceitar, recusar, fazer **uma contraproposta** de valor, cancelar o pedido e **avaliar** de 1 a 5 estrelas.
 
 **Para o pet shop**
-- Cadastro de um ou mais estabelecimentos com os serviços oferecidos.
+- Cadastro de um ou mais estabelecimentos com os serviços oferecidos e, se quiser, **leva e traz** com taxa fixa.
 - **Pedidos recebidos**: pedidos abertos da região que a loja atende por inteiro. Os pedidos em que o cliente chamou a loja pelo catálogo aparecem destacados no topo.
 - **Meus serviços**: conclusão de cada serviço, de um pedido inteiro ou de todos os pendentes de uma vez.
 
 **Para os dois**
 - **Chat por pedido** entre tutor e cada pet shop, com contador de não lidas, "visto" e conversa só para leitura quando o pedido termina.
+- **Central de notificações** (o sino no topo): avisos de nova proposta, proposta aceita ou recusada, cliente que chamou pelo catálogo, pedido cancelado ou concluído e nova avaliação. Clicar no aviso abre o pedido.
 - O **WhatsApp** de cada lado só aparece depois que a proposta é aceita.
 - **Foto de perfil** e de pets, guardadas no PostgreSQL e reduzidas no navegador antes do envio.
 - Uma mesma conta pode agir como tutor e como pet shop.
@@ -61,6 +62,8 @@ flowchart LR
 ```
 
 - Só lojas que oferecem **todos** os serviços do pedido podem enviar proposta.
+- A proposta traz valor e data e hora confirmadas. Em pedidos com leva e traz, só lojas que oferecem o serviço podem propor, e a taxa delas entra no total.
+- O tutor pode fazer **uma contraproposta** menor por proposta. A loja tem 48 horas para aceitar ou manter o valor; sem resposta, vale o valor original. Enquanto ela não responde, a proposta não pode ser aceita.
 - Aceitar uma proposta encerra as outras. A partir daí, só a loja escolhida continua conversando com o tutor.
 - A nota média de cada pet shop é recalculada a cada avaliação e aparece no catálogo.
 
@@ -165,6 +168,7 @@ petnet/
     │   ├── Catalogo/               # busca de pet shops por nome, cidade e serviços
     │   ├── Chat/                   # conversas e mensagens por pedido
     │   ├── Foto/                   # fotos de pets e usuários (bytea)
+    │   ├── Notificacao/            # central de notificações (o sino)
     │   └── Exception/              # erros padronizados (ProblemDetail)
     └── resources/
         ├── application.properties
@@ -232,9 +236,12 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | `GET` | `/api/fluxo/disponiveis` | Pedidos abertos que o pet shop pode atender |
 | `GET` | `/api/fluxo/servicos` | Pedidos em que o pet shop enviou proposta |
 | `POST` | `/api/fluxo/pedidos/{id}/contatos` | Tutor chama um pet shop do catálogo |
-| `POST` | `/api/fluxo/pedidos/{id}/ofertas` | Pet shop envia uma proposta |
+| `POST` | `/api/fluxo/pedidos/{id}/ofertas` | Pet shop envia uma proposta (`valor`, `horario`, `descricao` opcional) |
 | `POST` | `/api/fluxo/pedidos/{id}/ofertas/{oferta}/aceitar` | Tutor aceita a proposta |
 | `POST` | `/api/fluxo/pedidos/{id}/ofertas/{oferta}/recusar` | Tutor recusa a proposta |
+| `POST` | `/api/fluxo/pedidos/{id}/ofertas/{oferta}/contraproposta` | Tutor pede um valor menor (`{valor}`) |
+| `POST` | `/api/fluxo/pedidos/{id}/ofertas/{oferta}/contraproposta/aceitar` | Pet shop aceita a contraproposta |
+| `POST` | `/api/fluxo/pedidos/{id}/ofertas/{oferta}/contraproposta/recusar` | Pet shop mantém o valor original |
 | `POST` | `/api/fluxo/pedidos/{id}/cancelar` | Tutor cancela o pedido |
 | `POST` | `/api/fluxo/pedidos/{id}/concluir` | Pet shop conclui todo o pedido |
 | `POST` | `/api/fluxo/pedidos/{id}/itens/{item}/concluir` | Pet shop conclui um serviço |
@@ -263,6 +270,18 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | `GET` | `/api/chat/nao-lidas` | Total de mensagens não lidas |
 | `GET` | `/api/chat/pedidos/{pedido}/lojas/{shop}?depois={id}` | Abre a conversa e marca as recebidas como lidas |
 | `POST` | `/api/chat/pedidos/{pedido}/lojas/{shop}/mensagens` | Envia uma mensagem (até 1000 caracteres) |
+
+</details>
+
+<details>
+<summary><strong>Notificações</strong></summary>
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `GET` | `/api/notificacoes` | Os 50 avisos mais recentes da conta |
+| `GET` | `/api/notificacoes/nao-lidas` | Total de avisos não lidos |
+| `POST` | `/api/notificacoes/{id}/lida` | Marca um aviso como lido |
+| `POST` | `/api/notificacoes/lidas` | Marca todos como lidos |
 
 </details>
 
@@ -303,10 +322,11 @@ psql -U postgres -d petnetdev -f petnet/src/main/resources/schema.sql
 | `shop_servicos` | Serviços que cada pet shop oferece |
 | `pedidos` | Pedidos e seu status |
 | `pet_itens` | Cada pet + serviço de um pedido |
-| `ofertas` | Propostas dos pet shops e avaliações |
+| `ofertas` | Propostas (valor, horário, leva e traz, contraproposta) e avaliações |
 | `pedido_contatos` | Lojas chamadas pelo catálogo |
 | `conversas` / `mensagens` | Chat por pedido e loja |
 | `pet_fotos` / `usuario_fotos` | Fotos guardadas em `bytea` |
+| `notificacoes` | Avisos da central de notificações (o sino) |
 | `petnet_contatos` | Mensagens enviadas em Ajuda e contato |
 
 ```mermaid
@@ -326,6 +346,7 @@ erDiagram
     pedidos ||--o{ conversas : ""
     pet_shops ||--o{ conversas : ""
     conversas ||--o{ mensagens : "tem"
+    usuarios ||--o{ notificacoes : "recebe"
 ```
 
 ## Segurança

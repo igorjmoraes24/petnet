@@ -43,6 +43,18 @@ public class Petshop {
     @Column(name = "shop_avaliacao")
     private Double avali;
 
+    /** Oferece leva e traz e cobra esta taxa fixa (somada às propostas de pedidos com leva e traz). */
+    @Column(name = "shop_leva_traz", nullable = false)
+    private boolean levaTraz;
+
+    @Column(name = "shop_taxa_leva", precision = 8, scale = 2)
+    private java.math.BigDecimal taxaLeva;
+
+    public boolean isLevaTraz() { return levaTraz; }
+    public void setLevaTraz(boolean levaTraz) { this.levaTraz = levaTraz; }
+    public java.math.BigDecimal getTaxaLeva() { return taxaLeva; }
+    public void setTaxaLeva(java.math.BigDecimal taxaLeva) { this.taxaLeva = taxaLeva; }
+
     @Transient
     private java.util.List<Long> tipos;
     public java.util.List<Long> getTipos(){return tipos;}

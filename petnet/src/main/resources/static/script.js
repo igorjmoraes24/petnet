@@ -20,10 +20,12 @@ const PETNET_CONFIG = {
     fluxoMeus:["GET","fluxo/meus"], fluxoDisponiveis:["GET","fluxo/disponiveis"], fluxoServicos:["GET","fluxo/servicos"],
     fluxoCriar:["POST","fluxo/pedidos"], fluxoPropor:["POST","fluxo/pedidos/:id/ofertas"],
     fluxoAceitar:["POST","fluxo/pedidos/:id/ofertas/:oferta/aceitar"], fluxoRecusar:["POST","fluxo/pedidos/:id/ofertas/:oferta/recusar"],
+    fluxoContra:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta"], fluxoContraAceitar:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta/aceitar"], fluxoContraRecusar:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta/recusar"],
     fluxoCancelar:["POST","fluxo/pedidos/:id/cancelar"], fluxoConcluir:["POST","fluxo/pedidos/:id/concluir"],
     fluxoItem:["POST","fluxo/pedidos/:id/itens/:item/concluir"], fluxoLote:["POST","fluxo/lojas/:id/concluir"], fluxoAvaliar:["POST","fluxo/pedidos/:id/avaliar"], contato:["POST","fluxo/contato"],
     fluxoContatar:["POST","fluxo/pedidos/:id/contatos"], catalogo:["GET","catalogo/pet_shops"], catalogoCidades:["GET","catalogo/cidades"], fotos:["GET","fotos"],
-    chatConversas:["GET","chat/conversas"], chatNaoLidas:["GET","chat/nao-lidas"], chatAbrir:["GET","chat/pedidos/:pedido/lojas/:loja"], chatEnviar:["POST","chat/pedidos/:pedido/lojas/:loja/mensagens"]
+    chatConversas:["GET","chat/conversas"], chatNaoLidas:["GET","chat/nao-lidas"], chatAbrir:["GET","chat/pedidos/:pedido/lojas/:loja"], chatEnviar:["POST","chat/pedidos/:pedido/lojas/:loja/mensagens"],
+    avisos:["GET","notificacoes"], avisosNaoLidos:["GET","notificacoes/nao-lidas"], avisoLido:["POST","notificacoes/:id/lida"], avisosLidos:["POST","notificacoes/lidas"]
   },
   mapearEnvio: (_op, dados) => dados,
   extrairToken: resposta => resposta?.token
@@ -149,7 +151,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   }
   function usuarioJava(u) { return {id:String(idJava(u.id)),nome:u.nome??"",email:u.email??"",telefone:u.phone??"",endereco:{logradouro:u.endereco??""}}; }
   function petJava(p) { return {id:String(idJava(p.id)),dono:String(idJava(p.userId)),nome:p.nomePet??"",peso:p.peso??"",especie:p.especie??"",raca:p.raca??"",medico:p.observ??"",nasc:p.nasc??null}; }
-  function shopJava(p) { return {id:String(idJava(p.id)),dono:String(idJava(p.userId)),nome:p.nome??"",cnpj:p.cnpj??"",telefone:p.phone??"",tipos:(p.tipos||[]).map(String),avali:p.avali??null,datacri:p.datacri??null,endereco:{logradouro:p.endereco??"",cidade:p.cidade??"",uf:p.estado??"",cep:p.cep??""}}; }
+  function shopJava(p) { return {id:String(idJava(p.id)),dono:String(idJava(p.userId)),nome:p.nome??"",cnpj:p.cnpj??"",telefone:p.phone??"",tipos:(p.tipos||[]).map(String),levaTraz:!!p.levaTraz,taxaLeva:p.taxaLeva??null,avali:p.avali??null,datacri:p.datacri??null,endereco:{logradouro:p.endereco??"",cidade:p.cidade??"",uf:p.estado??"",cep:p.cep??""}}; }
   function dtoUsuario(d, criar=false) {
     const dto={nome:limitar(d.nome,255,"Nome"),email:limitar(d.email,255,"E-mail"),phone:digitos(d.telefone),endereco:limitar(d.endereco.logradouro,255,"Endereço")};
     if(!dto.endereco) throw new ErroApi(0,"Informe o endereço.");
@@ -189,7 +191,30 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     // Não enviar id no POST: o PostgreSQL/Hibernate gera a chave primária.
     return {userId,nomePet,observ:limitar(d.medico,200,"Observações médicas"),peso,especie,raca,nasc};
   }
-  function dtoShop(d, anterior) { return {userId:idJava(sessionStorage.getItem(USER_KEY)),nome:limitar(d.nome,100,"Nome do pet shop"),endereco:limitar(d.endereco.logradouro,255,"Endereço"),cidade:limitar(d.endereco.cidade,255,"Cidade"),cep:digitos(d.endereco.cep),estado:d.endereco.uf,cnpj:cnpjLimpo(d.cnpj),phone:digitos(d.telefone),tipos:(d.tipos||[]).map(idJava),avali:anterior?.avali??null,datacri:anterior?.datacri??new Date().toISOString()}; }
+  function dtoShop(d, anterior) { return {userId:idJava(sessionStorage.getItem(USER_KEY)),nome:limitar(d.nome,100,"Nome do pet shop"),endereco:limitar(d.endereco.logradouro,255,"Endereço"),cidade:limitar(d.endereco.cidade,255,"Cidade"),cep:digitos(d.endereco.cep),estado:d.endereco.uf,cnpj:cnpjLimpo(d.cnpj),phone:digitos(d.telefone),tipos:(d.tipos||[]).map(idJava),levaTraz:!!d.levaTraz,taxaLeva:d.levaTraz?d.taxaLeva:null,avali:anterior?.avali??null,datacri:anterior?.datacri??new Date().toISOString()}; }
+  // ---------- Leva e traz (cadastro e edição do pet shop) ----------
+  const reais = (v) => v == null || v === "" ? "a combinar" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  // Lê "15", "15,5" ou "1.234,56" como número; devolve NaN se inválido.
+  const lerReais = (s) => { const t = String(s ?? "").trim().replace(/\s|R\$/g, ""); if (!/^\d{1,3}(\.?\d{3})*(,\d{1,2})?$|^\d+([.,]\d{1,2})?$/.test(t)) return NaN; return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); };
+  function campoLevaTraz(k, ativo = false, taxa = null) {
+    return `<fieldset class="leva-traz-campo"><legend class="titulo-secao-petshop">Leva e traz</legend>
+      <label class="opcao-switch"><input type="checkbox" name="levaTraz"${ativo ? " checked" : ""}><span class="switch" aria-hidden="true"></span><span class="opcao-texto"><strong>Oferecemos leva e traz</strong><small>Buscamos o pet na casa do tutor e levamos de volta. Pedidos com leva e traz só aparecem para lojas que oferecem.</small></span></label>
+      <div class="taxa-leva"${ativo ? "" : " hidden"}><label for="${k}-taxa">Taxa fixa do leva e traz (R$)</label><input type="text" id="${k}-taxa" name="taxaLeva" inputmode="decimal" placeholder="Ex.: 15,00 (0 para grátis)" value="${taxa == null ? "" : esc(String(Number(taxa).toFixed(2)).replace(".", ","))}"><small class="dica">Somada automaticamente às suas propostas de pedidos com leva e traz.</small></div>
+    </fieldset>`;
+  }
+  document.addEventListener("change", (e) => {
+    const c = e.target.closest('.leva-traz-campo input[name="levaTraz"]'); if (!c) return;
+    const area = c.closest(".leva-traz-campo").querySelector(".taxa-leva"); area.hidden = !c.checked;
+    if (c.checked) area.querySelector("input").focus();
+  });
+  // Devolve {levaTraz, taxaLeva} ou uma mensagem de erro.
+  function lerLevaTraz(raiz) {
+    const ativo = !!raiz.querySelector('input[name="levaTraz"]')?.checked;
+    if (!ativo) return { levaTraz: false, taxaLeva: null };
+    const taxa = lerReais(raiz.querySelector('input[name="taxaLeva"]').value);
+    if (Number.isNaN(taxa) || taxa < 0 || taxa > 500) return { erro: "Informe a taxa do leva e traz, de R$ 0 a R$ 500 (use 0 para grátis)." };
+    return { levaTraz: true, taxaLeva: taxa };
+  }
   async function confirmarSenha(senha) {
     const id=sessionStorage.getItem(USER_KEY);
     const r=await chamar("login",{}, {email:usuario.email,senha});
@@ -335,9 +360,20 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     bolha.hidden = n === 0;
     botao.setAttribute("aria-label", n ? `Mensagens, ${n === 1 ? "1 não lida" : n + " não lidas"}` : "Mensagens");
   }
-  async function atualizarNaoLidas() {
-    if (document.hidden) return;
-    try { mostrarNaoLidas((await chamar("chatNaoLidas"))?.total); } catch (_) { /* sem rede: tenta de novo no próximo ciclo */ }
+  function mostrarAvisosNovos(total) {
+    const bolha = document.getElementById("avisos-novos"), botao = document.getElementById("btn-avisos");
+    if (!bolha || !botao) return;
+    const n = Math.max(0, Number(total) || 0);
+    bolha.textContent = n > 9 ? "9+" : String(n);
+    bolha.hidden = n === 0;
+    botao.setAttribute("aria-label", n ? `Notificações, ${n === 1 ? "1 nova" : n + " novas"}` : "Notificações");
+  }
+  // Atualiza os dois contadores do topo: mensagens (balão) e notificações (sino).
+  async function atualizarNaoLidas(forcar = false) {
+    if (document.hidden && !forcar) return;
+    const [msgs, avisos] = await Promise.allSettled([chamar("chatNaoLidas"), chamar("avisosNaoLidos")]);
+    if (msgs.status === "fulfilled") mostrarNaoLidas(msgs.value?.total);
+    if (avisos.status === "fulfilled") mostrarAvisosNovos(avisos.value?.total);
   }
   function iniciarContadorMensagens() {
     atualizarNaoLidas();
@@ -791,6 +827,14 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     const d = typeof v === "number" ? new Date(v) : new Date(String(v).replace(" ", "T"));
     return Number.isFinite(+d) ? d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : String(v);
   }
+  // Valor para <input type="datetime-local"> no fuso do navegador (vazio se a data não existir ou já passou).
+  function paraCampoDataHora(v) {
+    if (v == null || v === "") return "";
+    const d = typeof v === "number" ? new Date(v) : new Date(String(v).replace(" ", "T"));
+    if (!Number.isFinite(+d) || +d < Date.now()) return "";
+    const z = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+  }
   function linkZapLoja(r) {
     const itens = (r.itens || []).map(i => `- ${i.pet}: ${i.servico}`).join("\n");
     const quando = dataHoraTexto(r.agendamento);
@@ -971,6 +1015,9 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     remedio: '<path d="M10.5 20.5a5 5 0 0 1-7-7l6-6a5 5 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/>',
     relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     seta_dir: '<path d="m9 6 6 6-6 6"/>',
+    carro: '<path d="M4 16.5V12l2.2-5h11.6l2.2 5v4.5"/><path d="M4 12h16"/><path d="M3 16.5h18"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+    dinheiro: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
+    sino: '<path d="M6 9.5a6 6 0 0 1 12 0c0 4.5 1.8 6.5 2.5 7.5h-17c.7-1 2.5-3 2.5-7.5"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
     enviar: '<path d="M21 3 10.5 13.5"/><path d="m21 3-6.5 18-4-7.5L3 9.5z"/>',
     documento: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>'
   };
@@ -1005,6 +1052,13 @@ document.addEventListener("submit", e => e.preventDefault(), true);
    <div class="topo-acoes">
     <a class="btn btn-ouro topo-cta" href="pedido.html"${pag("pedido")}>${icone("mais")}Novo pedido</a>
     ${API ? `<a class="icone-botao" href="mensagens.html" id="btn-mensagens" aria-label="Mensagens" title="Mensagens"${pag("mensagens")}>${icone("conversa")}<span class="contador" id="msgs-novas" hidden></span></a>` : ""}
+    ${API ? `<div class="avisos">
+     <button class="icone-botao" type="button" id="btn-avisos" aria-controls="painel-avisos" aria-expanded="false" aria-label="Notificações" title="Notificações">${icone("sino")}<span class="contador" id="avisos-novos" hidden></span></button>
+     <section class="painel-avisos" id="painel-avisos" aria-labelledby="titulo-avisos">
+      <header class="painel-avisos-topo"><h2 id="titulo-avisos">Notificações</h2><button type="button" class="link-botao" id="avisos-todas" hidden>Marcar todas como lidas</button></header>
+      <ul class="lista-avisos" id="lista-avisos" aria-busy="true"></ul>
+     </section>
+    </div>` : ""}
     <a class="icone-botao" href="pedidos-recebidos.html" aria-label="Pedidos recebidos pelos seus pet shops" title="Pedidos recebidos"${pag("recebidos")}>${icone("caixa")}<span class="contador" id="novos" hidden></span></a>
     <div class="perfil">
      <button class="avatar-botao${secoes.perfil.includes(pagina) ? " ativo" : ""}" id="btn-perfil" type="button" aria-controls="menu-perfil" aria-expanded="false" aria-label="Abrir menu da conta">${esc(iniciais(nomeConta))}</button>
@@ -1056,6 +1110,66 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     document.addEventListener("click", (e) => { if (!menu.contains(e.target) && !btn.contains(e.target)) fecharPerfil(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.classList.contains("aberto")) fecharPerfil(true); });
     menu.addEventListener("focusout", (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== btn) fecharPerfil(); });
+
+    // ----- Sino: central de notificações -----
+    const btnAvisos = document.getElementById("btn-avisos");
+    const painelAvisos = document.getElementById("painel-avisos");
+    if (btnAvisos && painelAvisos) {
+      const listaAvisos = document.getElementById("lista-avisos");
+      const todas = document.getElementById("avisos-todas");
+      const iconeAviso = { NOVA_PROPOSTA: "documento", PROPOSTA_ACEITA: "check", PROPOSTA_RECUSADA: "pedidos", OUTRA_ESCOLHIDA: "pedidos", PEDIDO_CANCELADO: "pedidos", CLIENTE_CHAMOU: "catalogo", SERVICO_CONCLUIDO: "check", NOVA_AVALIACAO: "estrela", CONTRAPROPOSTA: "conversa", CONTRAPROPOSTA_ACEITA: "check", CONTRAPROPOSTA_RECUSADA: "documento", CONTRAPROPOSTA_EXPIRADA: "relogio" };
+      const tomAviso = { PROPOSTA_ACEITA: "ok", SERVICO_CONCLUIDO: "ok", NOVA_AVALIACAO: "ouro", PROPOSTA_RECUSADA: "neutro", OUTRA_ESCOLHIDA: "neutro", PEDIDO_CANCELADO: "neutro", CONTRAPROPOSTA_ACEITA: "ok", CONTRAPROPOSTA: "ouro", CONTRAPROPOSTA_EXPIRADA: "neutro" };
+      const quando = (iso) => {
+        const min = Math.round((Date.now() - new Date(iso)) / 60000);
+        if (min < 1) return "agora";
+        if (min < 60) return `há ${min} min`;
+        if (min < 1440) return `há ${Math.round(min / 60)} h`;
+        const dias = Math.round(min / 1440);
+        return dias === 1 ? "ontem" : dias < 7 ? `há ${dias} dias` : new Date(iso).toLocaleDateString("pt-BR");
+      };
+      // Só aceita links para páginas do próprio site (ex.: meus-pedidos.html?pedido=12).
+      const linkSeguro = (l) => /^[a-z-]+\.html(\?[\w=&-]*)?$/.test(String(l || "")) ? l : "home.html";
+      async function carregarAvisos() {
+        listaAvisos.setAttribute("aria-busy", "true");
+        try {
+          const xs = listaJava(await chamar("avisos"));
+          listaAvisos.innerHTML = xs.map(n => `<li><a class="aviso${n.lida ? "" : " nao-lido"}" href="${esc(linkSeguro(n.link))}" data-id="${esc(n.id)}">
+            <span class="aviso-ic ${tomAviso[n.tipo] || ""}" aria-hidden="true">${icone(iconeAviso[n.tipo] || "sino")}</span>
+            <span class="aviso-texto"><span>${esc(n.texto)}</span><time datetime="${esc(n.data)}">${esc(quando(n.data))}</time></span>
+            ${n.lida ? "" : '<span class="aviso-ponto"><span class="sr-only">Não lida</span></span>'}</a></li>`).join("")
+            || `<li class="avisos-vazio">${icone("sino")}<p>Nenhuma notificação por enquanto.</p><small>Propostas, aceites, conclusões e avaliações aparecem aqui.</small></li>`;
+          todas.hidden = !xs.some(n => !n.lida);
+        } catch (_) { listaAvisos.innerHTML = '<li class="avisos-vazio"><p>Não foi possível carregar as notificações.</p></li>'; }
+        finally { listaAvisos.removeAttribute("aria-busy"); }
+      }
+      const fecharAvisos = (devolverFoco = false) => {
+        if (!painelAvisos.classList.contains("aberto")) return;
+        painelAvisos.classList.remove("aberto"); btnAvisos.setAttribute("aria-expanded", "false");
+        if (devolverFoco) btnAvisos.focus();
+      };
+      btnAvisos.onclick = () => {
+        const abrir = !painelAvisos.classList.contains("aberto");
+        if (abrir) { fecharPerfil(); carregarAvisos(); }
+        painelAvisos.classList.toggle("aberto", abrir);
+        btnAvisos.setAttribute("aria-expanded", String(abrir));
+      };
+      btn.addEventListener("click", () => fecharAvisos());
+      document.addEventListener("click", (e) => { if (!painelAvisos.contains(e.target) && !btnAvisos.contains(e.target)) fecharAvisos(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && painelAvisos.classList.contains("aberto")) fecharAvisos(true); });
+      // Ao clicar num aviso: marca como lido e abre a página do pedido.
+      listaAvisos.addEventListener("click", async (e) => {
+        const a = e.target.closest("a.aviso"); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        if (a.classList.contains("nao-lido")) { try { await chamar("avisoLido", { id: a.dataset.id }); } catch (_) { /* abre mesmo assim */ } }
+        location.assign(a.getAttribute("href"));
+      });
+      todas.addEventListener("click", async () => {
+        todas.disabled = true;
+        try { await chamar("avisosLidos"); await carregarAvisos(); atualizarNaoLidas(true); }
+        catch (_) { /* tenta de novo no próximo clique */ }
+        finally { todas.disabled = false; }
+      });
+    }
   }
 // ---------- Rodapé compartilhado (somente computador, páginas internas) ----------
   if (topo && pagina !== "login") {
@@ -1346,7 +1460,11 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if (lojaAlvo) {
         const oferecidos = new Set(lojaAlvo.servicos.map(s => String(s.id)));
         blocos.querySelectorAll(".opcoes input").forEach(c => { if (!oferecidos.has(c.value)) { c.disabled = true; c.closest(".pill").classList.add("pill-indisponivel"); c.closest(".pill").title = "Esta loja não oferece este serviço"; } });
+        const leva = document.getElementById("leva-traz");
+        if (leva && !lojaAlvo.levaTraz) { leva.disabled = true; leva.closest(".opcao-switch").classList.add("desativada"); document.getElementById("leva-traz-dica").textContent = `${lojaAlvo.nome} não oferece leva e traz.`; }
+        else if (leva) document.getElementById("leva-traz-dica").textContent = `${lojaAlvo.nome} cobra ${reais(lojaAlvo.taxaLeva ?? 0)} pelo leva e traz.`;
       }
+      if (!API) document.querySelector(".campo-leva-pedido")?.remove();
       const servicoInicial = new URLSearchParams(location.search).get("servico");
       if (Object.hasOwn(TIPOS, servicoInicial)) {
         blocos.querySelectorAll(`.opcoes input[value="${servicoInicial}"]`).forEach(campo => { campo.checked = true; });
@@ -1370,7 +1488,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         if (!itens.length) { msg.textContent = "Marque pelo menos um pet."; return; }
         if(API) {
           if(!horarioValido(campoData.value,campoHora.value)){msg.textContent="Escolha uma data e horário atuais ou futuros.";return;}
-          const dadosPedido={itens:itens.flatMap(i=>i.servicos.map(servicoId=>({petId:idJava(i.petId),servicoId:idJava(servicoId)}))),agendamento:campoData.value+"T"+campoHora.value+":00",observacoes:document.getElementById("obs").value.trim()};
+          const dadosPedido={itens:itens.flatMap(i=>i.servicos.map(servicoId=>({petId:idJava(i.petId),servicoId:idJava(servicoId)}))),agendamento:campoData.value+"T"+campoHora.value+":00",observacoes:document.getElementById("obs").value.trim(),levaTraz:!!document.getElementById("leva-traz")?.checked};
           if(!lojaAlvo){try {return await executarApi("fluxoCriar",{},dadosPedido,{msg,sucesso:"Pedido registrado no servidor.",destino:"meus-pedidos.html"});}catch(e){feedbackApi(msg,e.message);return;}}
           await executarApi("fluxoCriar",{},dadosPedido,{msg,sucesso:null,recarregar:false,depois:async r=>{
             const pedidoId=idJava(r?.id);
@@ -1433,15 +1551,48 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if(!porPet.size)return '<p class="dica">Pedido antigo sem itens identificados.</p>';
       return `<ul class="itens-pedido">${[...porPet].map(([pet,xs])=>`<li class="item-pedido"><strong>${esc(pet)}</strong>${xs.map(i=>`<span class="tag-servico">${esc(i.servico)}</span>${i.concluido?`<span class="item-feito">${icone("check")}Concluído</span>`:concluir?`<span class="item-acao">${botao("fluxoItem",p.id,"Concluir "+i.servico.toLowerCase(),`data-item="${esc(i.id)}"`,"borda btn-pequeno")}</span>`:""}`).join("")}</li>`).join("")}</ul>`;
     };
-    const infos=p=>`<ul class="info-linhas"><li class="info-linha">${icone("calendario")}<span>Data desejada: <strong>${esc(data(p.agendamento))}</strong></span></li>${p.observacoes?`<li class="info-linha">${icone("conversa")}<span>${esc(p.observacoes)}</span></li>`:""}<li class="info-linha">${icone("relogio")}<span>Criado em ${esc(data(p.datacri))}</span></li></ul>`;
+    const infos=p=>`<ul class="info-linhas"><li class="info-linha">${icone("calendario")}<span>Data desejada: <strong>${esc(data(p.agendamento))}</strong></span></li>${p.observacoes?`<li class="info-linha">${icone("conversa")}<span>${esc(p.observacoes)}</span></li>`:""}${p.levatraz?`<li class="info-linha">${icone("carro")}<span><strong>Leva e traz</strong> solicitado pelo tutor</span></li>`:""}<li class="info-linha">${icone("relogio")}<span>Criado em ${esc(data(p.datacri))}</span></li></ul>`;
     const topoPedido=(p,extra="")=>`<span class="pedido-ic" aria-hidden="true">${icone("pedidos")}</span><span class="pedido-resumo"><strong>${esc(servicosDoPedido(p))}</strong><small>Pedido #PN-${esc(p.id)} · ${esc(data(p.agendamento))}</small></span><span class="pedido-lado">${selo(p)}${extra}</span>`;
     // Leva à conversa do pedido com aquela loja; o número de não lidas entra depois (marcarNaoLidas).
     const linkChat=(pedido,loja,texto="Conversar")=>`<a class="btn btn-borda btn-pequeno link-chat" href="mensagens.html?pedido=${encodeURIComponent(pedido)}&loja=${encodeURIComponent(loja)}" data-chat="${esc(pedido)}-${esc(loja)}">${icone("conversa")}${esc(texto)}</a>`;
     const endereco=o=>[o.endereco,o.cidade,o.uf,o.cep].filter(Boolean).join(" · ")||"Endereço não informado";
     const corLoja=id=>"cor-"+(Math.abs([...String(id)].reduce((a,c)=>a*31+c.charCodeAt(0),7))%4);
-    const estadoOferta=o=>o.aceita?'<span class="selo verde">Aceita</span>':o.pendente?'<span class="selo laranja">Aguardando você</span>':'<span class="selo vermelho">Encerrada</span>';
+    const estadoOferta=o=>o.aceita?'<span class="selo verde">Aceita</span>':o.pendente&&o.negociacao==="PENDENTE"?'<span class="selo violeta">Aguardando a loja</span>':o.pendente?'<span class="selo laranja">Aguardando você</span>':'<span class="selo vermelho">Encerrada</span>';
     const formAvaliar=p=>`<form class="form-avaliacao" data-avaliar="${esc(p.id)}"><p>Como foi o atendimento?</p><fieldset class="escolha-nota"><legend class="sr-only">Nota de 1 a 5</legend>${[5,4,3,2,1].map(n=>`<input type="radio" name="nota" id="nota-${esc(p.id)}-${n}" value="${n}" required><label for="nota-${esc(p.id)}-${n}" title="${n} de 5">${icone("estrela")}<span class="sr-only">${n} de 5</span></label>`).join("")}</fieldset><label for="coment-${esc(p.id)}">Comentário (opcional)</label><textarea id="coment-${esc(p.id)}" name="comentario" maxlength="300" rows="2"></textarea><button class="btn btn-ouro btn-pequeno" type="submit">Enviar avaliação</button></form>`;
-    const oferta=(p,o)=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(o.shopid)}" aria-hidden="true">${esc(iniciais(o.loja).slice(0,1))}</span><div class="proposta-topo"><strong>${esc(o.loja)}</strong>${estadoOferta(o)}</div><div class="proposta-corpo"><p class="proposta-texto">${esc(o.descricao)}</p><p class="info-linha">${icone("local")}<span>${esc(endereco(o))}</span></p><div class="acoes">${p.status==="ABERTO"&&o.pendente&&!o.aceita?`${botao("fluxoAceitar",p.id,"Aceitar proposta",`data-oferta="${esc(o.id)}"`,"ouro btn-pequeno","check")}${botao("fluxoRecusar",p.id,"Recusar",`data-oferta="${esc(o.id)}"`,"borda btn-pequeno")}`:""}${linkChat(p.id,o.shopid)}</div>${p.status==="CONCLUIDO"&&o.aceita?(o.nota!=null?`<div class="avaliacao-feita"><span>Sua avaliação: ${estrelasSvg(o.nota)}</span>${o.comentario?`<span>"${esc(o.comentario)}"</span>`:""}</div>`:formAvaliar(p)):""}</div></div>`;
+    // ---------- Valor, horário e negociação de uma proposta ----------
+    const prazoContra=o=>o.contradata?dataHoraTexto(new Date(new Date(o.contradata).getTime()+48*3600000).toISOString()):"";
+    const precoProposta=o=>{
+      if(o.valor==null)return `<div class="preco-proposta"><span class="preco-total a-combinar">Valor a combinar</span><small>Proposta enviada antes dos valores no app. Combine pelo chat.</small></div>`;
+      const partes=[];
+      if(o.negociacao==="ACEITA")partes.push(`serviços <s>${reais(o.valor)}</s> ${reais(o.contravalor)}`);
+      else if(o.taxaleva!=null)partes.push(`serviços ${reais(o.valor)}`);
+      if(o.taxaleva!=null)partes.push(`leva e traz ${Number(o.taxaleva)?reais(o.taxaleva):"grátis"}`);
+      return `<div class="preco-proposta"><span class="preco-total">${reais(o.total)}</span>${partes.length?`<small>${partes.join(" + ")}</small>`:""}</div>`;
+    };
+    const horarioProposta=o=>o.horario?`<p class="info-linha">${icone("calendario")}<span>Atendimento: <strong>${esc(dataHoraTexto(o.horario))}</strong></span></p>`:"";
+    // paraLoja: o texto muda de ponto de vista (tutor x pet shop).
+    const negociacao=(o,paraLoja=false)=>{
+      const n=o.negociacao;if(!n)return "";
+      const t={
+        PENDENTE:paraLoja?`O cliente propôs <strong>${reais(o.contravalor)}</strong> em vez de ${reais(o.valor)}. Responda até ${esc(prazoContra(o))}; sem resposta, vale o seu valor.`:`Você propôs <strong>${reais(o.contravalor)}</strong>. A loja tem até ${esc(prazoContra(o))} para responder.`,
+        ACEITA:paraLoja?`Você aceitou a contraproposta de ${reais(o.contravalor)}.`:`A loja aceitou sua contraproposta de ${reais(o.contravalor)}.`,
+        RECUSADA:paraLoja?`Você manteve o valor de ${reais(o.valor)} (o cliente propôs ${reais(o.contravalor)}).`:`A loja manteve o valor de ${reais(o.valor)} (você propôs ${reais(o.contravalor)}).`,
+        EXPIRADA:paraLoja?`A contraproposta de ${reais(o.contravalor)} expirou sem resposta. Vale o seu valor.`:`A loja não respondeu em 48 h. Vale o valor original de ${reais(o.valor)}.`
+      }[n];
+      return t?`<p class="negociacao ${n.toLowerCase()}">${icone(n==="PENDENTE"?"relogio":n==="ACEITA"?"check":"documento")}<span>${t}</span></p>`:"";
+    };
+    const formContra=(p,o)=>`<details class="contra-det"><summary>${icone("dinheiro")}Fazer contraproposta</summary>
+      <form class="form-contra" data-contra="${esc(p.id)}" data-oferta="${esc(o.id)}">
+        <label for="contra-${esc(o.id)}">Quanto você quer pagar pelos serviços? (R$)</label>
+        <div class="contra-linha"><input type="text" id="contra-${esc(o.id)}" name="valor" inputmode="decimal" placeholder="Menos que ${esc(reais(o.valor))}" required><button class="btn btn-borda btn-pequeno" type="submit">Enviar</button></div>
+        <small class="dica">Só uma contraproposta por proposta. A loja tem 48 h para aceitar ou manter o valor${o.taxaleva!=null?"; a taxa de leva e traz não muda":""}.</small>
+      </form></details>`;
+    const acoesTutor=(p,o)=>{
+      if(!(p.status==="ABERTO"&&o.pendente&&!o.aceita))return "";
+      const aceitar=o.negociacao==="PENDENTE"?"":botao("fluxoAceitar",p.id,"Aceitar proposta",`data-oferta="${esc(o.id)}"`,"ouro btn-pequeno","check");
+      return aceitar+botao("fluxoRecusar",p.id,"Recusar",`data-oferta="${esc(o.id)}"`,"borda btn-pequeno");
+    };
+    const oferta=(p,o)=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(o.shopid)}" aria-hidden="true">${esc(iniciais(o.loja).slice(0,1))}</span><div class="proposta-topo"><strong>${esc(o.loja)}</strong>${estadoOferta(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}<p class="info-linha">${icone("local")}<span>${esc(endereco(o))}</span></p>${negociacao(o)}<div class="acoes">${acoesTutor(p,o)}${linkChat(p.id,o.shopid)}</div>${p.status==="ABERTO"&&o.pendente&&!o.aceita&&o.valor!=null&&!o.negociacao?formContra(p,o):""}${p.status==="CONCLUIDO"&&o.aceita?(o.nota!=null?`<div class="avaliacao-feita"><span>Sua avaliação: ${estrelasSvg(o.nota)}</span>${o.comentario?`<span>"${esc(o.comentario)}"</span>`:""}</div>`:formAvaliar(p)):""}</div></div>`;
     const grupo=(titulo,ps,render,aberto=true)=>`<details class="grupo-det"${aberto?" open":""}><summary>${titulo} <span class="segmento-num">${ps.length}</span></summary><div class="lista-cartoes-grupo">${ps.map(render).join("")||'<p class="dica">Nenhum registro.</p>'}</div></details>`;
     // Abas segmentadas: mostra um grupo por vez.
     const abas=(id,grupos)=>{
@@ -1465,7 +1616,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const pendentes=p.status==="ABERTO"?p.ofertas.filter(o=>o.pendente&&!o.aceita).length:0;
         const avaliar=p.status==="CONCLUIDO"&&p.ofertas.some(o=>o.aceita&&o.nota==null);
         const aviso=pendentes?`<span class="selo laranja">${pendentes===1?"1 proposta":pendentes+" propostas"}</span>`:avaliar?'<span class="selo laranja">Avaliar</span>':"";
-        return `<article class="card pedido-card"><details class="pedido-detalhes"${pendentes||avaliar?" open":""}><summary>${topoPedido(p,aviso+'<span class="seta-detalhes" aria-hidden="true"></span>')}</summary><div class="pedido-conteudo">
+        return `<article data-ancora="${esc(p.id)}" class="card pedido-card"><details class="pedido-detalhes"${pendentes||avaliar?" open":""}><summary>${topoPedido(p,aviso+'<span class="seta-detalhes" aria-hidden="true"></span>')}</summary><div class="pedido-conteudo">
           ${infos(p)}
           <div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p)}</div>
           ${(p.contatos||[]).length?`<p class="chamados info-linha">${icone("catalogo")}<span>Chamados pelo catálogo: ${esc(p.contatos.map(c=>c.loja).join(", "))}</span></p><div class="acoes">${p.contatos.filter(c=>!p.ofertas.some(o=>String(o.shopid)===String(c.shopid))).map(c=>linkChat(p.id,c.shopid,"Conversar com "+c.loja)).join("")}</div>`:""}
@@ -1487,17 +1638,22 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const lojaChamada=(p,l)=>(p.contatos||[]).some(c=>String(c.shopid)===l.id);
       lista.className="lista-pedidos formulario-largo";
       lista.innerHTML=!lojas.length?`<div class="card estado-vazio"><span class="estado-vazio-ic" aria-hidden="true">${icone("loja")}</span><h2>Você ainda não tem pet shop</h2><p class="sub">Cadastre seu estabelecimento para receber pedidos da sua região.</p><a class="btn btn-ouro" href="cadastrar-petshop.html">${icone("mais")}Cadastrar pet shop</a></div>`
-        :ps.map(p=>`<article class="card pedido-card cartao-recebido${(p.contatos||[]).length?" ped-chamado":""}"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">
+        :ps.map(p=>`<article data-ancora="${esc(p.id)}" class="card pedido-card cartao-recebido${(p.contatos||[]).length?" ped-chamado":""}"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">
           ${chamado(p)}${infos(p)}
           <div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p)}</div>
-          <form class="form-proposta" data-propor="${esc(p.id)}">
-            ${lojas.length>1?`<label for="shop-${esc(p.id)}">Enviar como</label><select id="shop-${esc(p.id)}" name="shop" required>${lojas.map(l=>`<option value="${esc(l.id)}"${lojaChamada(p,l)?" selected":""}>${esc(l.nome)}</option>`).join("")}</select>`:`<input type="hidden" name="shop" value="${esc(lojas[0].id)}">`}
-            <label for="desc-${esc(p.id)}">Sua proposta</label>
-            <textarea id="desc-${esc(p.id)}" name="descricao" required maxlength="255" rows="3" placeholder="Valor, horário disponível e condições"></textarea>
+          <form class="form-proposta" data-propor="${esc(p.id)}" data-leva="${p.levatraz?"1":""}">
+            ${lojas.length>1?`<label for="shop-${esc(p.id)}">Enviar como</label><select id="shop-${esc(p.id)}" name="shop" required>${lojas.map(l=>`<option value="${esc(l.id)}" data-leva="${l.levaTraz?"1":""}" data-taxa="${esc(l.taxaLeva??0)}"${lojaChamada(p,l)?" selected":""}>${esc(l.nome)}</option>`).join("")}</select>`:`<input type="hidden" name="shop" value="${esc(lojas[0].id)}" data-leva="${lojas[0].levaTraz?"1":""}" data-taxa="${esc(lojas[0].taxaLeva??0)}">`}
+            <div class="linha proposta-campos">
+              <div><label for="valor-${esc(p.id)}">Valor dos serviços (R$)</label><input type="text" id="valor-${esc(p.id)}" name="valor" inputmode="decimal" placeholder="Ex.: 80,00" required></div>
+              <div><label for="horario-${esc(p.id)}">Data e hora do atendimento</label><input type="datetime-local" id="horario-${esc(p.id)}" name="horario" value="${esc(paraCampoDataHora(p.agendamento))}" min="${esc(paraCampoDataHora(new Date(Date.now()+5*60000).toISOString()))}" required></div>
+            </div>
+            <label for="desc-${esc(p.id)}">Observações (opcional)</label>
+            <textarea id="desc-${esc(p.id)}" name="descricao" maxlength="255" rows="2" placeholder="O que está incluso, condições, cuidados"></textarea>
+            <p class="total-proposta" data-total aria-live="polite"></p>
             <button class="btn btn-ouro btn-pequeno" type="submit">Enviar proposta</button>
             <div data-zap aria-live="polite"></div>
           </form>
-          ${p.ofertas.length?`<div class="propostas-enviadas">${p.ofertas.map(o=>`<span>${esc(o.loja)}: ${o.pendente?"proposta enviada, aguardando o cliente":"proposta encerrada"}</span>${(p.contatos||[]).some(c=>String(c.shopid)===String(o.shopid))?"":linkChat(p.id,o.shopid,"Conversar com o cliente")}`).join("")}</div>`:""}
+          ${p.ofertas.length?`<div class="propostas-enviadas">${p.ofertas.map(o=>`<span>${esc(o.loja)}: ${o.pendente&&o.negociacao==="PENDENTE"?`o cliente fez uma contraproposta. <a href="meus-servicos.html?pedido=${esc(p.id)}">Responder em Meus serviços</a>`:o.pendente?`proposta de ${reais(o.total)} enviada, aguardando o cliente`:"proposta encerrada"}</span>${(p.contatos||[]).some(c=>String(c.shopid)===String(o.shopid))?"":linkChat(p.id,o.shopid,"Conversar com o cliente")}`).join("")}</div>`:""}
         </div></article>`).join("")||`<div class="card estado-vazio"><span class="estado-vazio-ic" aria-hidden="true">${icone("caixa")}</span><h2>Nenhum pedido aberto agora</h2><p class="sub">Quando um tutor da sua região fizer um pedido que seus pet shops atendem, ele aparece aqui.</p></div>`;
     } else {
       intro.textContent="Acompanhe as propostas enviadas e conclua os serviços dos pedidos que o cliente aceitou.";
@@ -1506,15 +1662,48 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const registros=ps.filter(p=>p.ofertas.some(o=>String(o.shopid)===l.id));
         const aceito=p=>p.ofertas.some(o=>String(o.shopid)===l.id&&o.aceita);
         const ativos=registros.filter(p=>p.status==="EM_ANDAMENTO"&&aceito(p));
-        const minhaOferta=p=>p.ofertas.filter(o=>String(o.shopid)===l.id).map(o=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(l.id)}" aria-hidden="true">${esc(iniciais(l.nome).slice(0,1))}</span><div class="proposta-topo"><strong>Sua proposta</strong>${o.aceita?'<span class="selo verde">Aceita</span>':o.pendente?'<span class="selo laranja">Aguardando cliente</span>':'<span class="selo vermelho">Encerrada</span>'}</div><div class="proposta-corpo"><p class="proposta-texto">${esc(o.descricao)}</p>${o.nota!=null?`<div class="avaliacao-feita"><span>Avaliação do cliente: ${estrelasSvg(o.nota)}</span>${o.comentario?`<span>"${esc(o.comentario)}"</span>`:""}</div>`:""}<div class="acoes">${linkChat(p.id,l.id,"Conversar com o cliente")}</div></div></div>`).join("");
-        const render=p=>{const podeConcluir=p.status==="EM_ANDAMENTO"&&aceito(p);return `<article class="card pedido-card"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">${infos(p)}<div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p,podeConcluir)}</div>${minhaOferta(p)}${podeConcluir&&(p.itens||[]).filter(i=>!i.concluido).length>1?`<div class="pedido-acoes-finais">${botao("fluxoConcluir",p.id,"Concluir todos deste pedido","","ouro btn-pequeno","check")}</div>`:""}</div></article>`;};
+        const seloMinha=o=>o.aceita?'<span class="selo verde">Aceita</span>':o.pendente&&o.negociacao==="PENDENTE"?'<span class="selo laranja">Responda a contraproposta</span>':o.pendente?'<span class="selo laranja">Aguardando cliente</span>':'<span class="selo vermelho">Encerrada</span>';
+        const responderContra=(p,o)=>p.status==="ABERTO"&&o.pendente&&o.negociacao==="PENDENTE"?botao("fluxoContraAceitar",p.id,`Aceitar ${reais(o.contravalor)}`,`data-oferta="${esc(o.id)}"`,"ouro btn-pequeno","check")+botao("fluxoContraRecusar",p.id,`Manter ${reais(o.valor)}`,`data-oferta="${esc(o.id)}"`,"borda btn-pequeno"):"";
+        const minhaOferta=p=>p.ofertas.filter(o=>String(o.shopid)===l.id).map(o=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(l.id)}" aria-hidden="true">${esc(iniciais(l.nome).slice(0,1))}</span><div class="proposta-topo"><strong>Sua proposta</strong>${seloMinha(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}${negociacao(o,true)}${o.nota!=null?`<div class="avaliacao-feita"><span>Avaliação do cliente: ${estrelasSvg(o.nota)}</span>${o.comentario?`<span>"${esc(o.comentario)}"</span>`:""}</div>`:""}<div class="acoes">${responderContra(p,o)}${linkChat(p.id,l.id,"Conversar com o cliente")}</div></div></div>`).join("");
+        const render=p=>{const podeConcluir=p.status==="EM_ANDAMENTO"&&aceito(p);return `<article data-ancora="${esc(p.id)}" class="card pedido-card"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">${infos(p)}<div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p,podeConcluir)}</div>${minhaOferta(p)}${podeConcluir&&(p.itens||[]).filter(i=>!i.concluido).length>1?`<div class="pedido-acoes-finais">${botao("fluxoConcluir",p.id,"Concluir todos deste pedido","","ouro btn-pequeno","check")}</div>`:""}</div></article>`;};
         const aguardando=registros.filter(p=>p.status==="ABERTO"&&p.ofertas.some(o=>String(o.shopid)===l.id&&o.pendente));
         const concluidos=registros.filter(p=>p.status==="CONCLUIDO"&&aceito(p));
         const encerrados=registros.filter(p=>!ativos.includes(p)&&!concluidos.includes(p)&&!aguardando.includes(p));
         return `<section class="card loja-secao" aria-labelledby="loja-${esc(l.id)}"><div class="loja-secao-topo"><span class="loja-avatar-p ${corLoja(l.id)}" aria-hidden="true">${esc(iniciais(l.nome).slice(0,1))}</span><h2 id="loja-${esc(l.id)}">${esc(l.nome)}</h2>${ativos.length>1?botao("fluxoLote",l.id,"Concluir todos os serviços pendentes","","ouro btn-pequeno","check"):""}</div><div class="loja-secao-corpo">${grupo("Em andamento",ativos,render)}${grupo("Aguardando cliente",aguardando,render)}${grupo("Concluídos",concluidos,render,false)}${grupo("Encerrados ou recusados",encerrados,render,false)}</div></section>`;
       }).join("")||`<div class="card estado-vazio"><span class="estado-vazio-ic" aria-hidden="true">${icone("loja")}</span><h2>Você ainda não tem pet shop</h2><p class="sub">Cadastre um estabelecimento para enviar propostas e acompanhar serviços.</p><a class="btn btn-ouro" href="cadastrar-petshop.html">${icone("mais")}Cadastrar pet shop</a></div>`;
     }
+    // Proposta: mostra o total que o cliente verá (serviços + taxa de leva e traz da loja escolhida).
+    const totalProposta=f=>{
+      const saida=f.querySelector("[data-total]");if(!saida)return;
+      const loja=f.elements.shop.tagName==="SELECT"?f.elements.shop.selectedOptions[0]:f.elements.shop;
+      const botao=f.querySelector('button[type="submit"]');
+      if(f.dataset.leva&&!loja.dataset.leva){saida.className="total-proposta alerta";saida.textContent="Este pedido pede leva e traz e esta loja não oferece. Ative o leva e traz em Meus pet shops para enviar proposta.";botao.disabled=true;return;}
+      botao.disabled=false;
+      const valor=lerReais(f.elements.valor.value),taxa=f.dataset.leva?Number(loja.dataset.taxa||0):0;
+      saida.className="total-proposta";
+      if(Number.isNaN(valor)||valor<=0){saida.textContent=f.dataset.leva?`O cliente pediu leva e traz: sua taxa de ${reais(taxa)} será somada ao valor.`:"";return;}
+      saida.innerHTML=f.dataset.leva?`Total para o cliente: <strong>${reais(valor+taxa)}</strong> <small>(serviços ${reais(valor)} + leva e traz ${reais(taxa)})</small>`:`Total para o cliente: <strong>${reais(valor)}</strong>`;
+    };
+    lista.querySelectorAll(".form-proposta").forEach(totalProposta);
+    lista.addEventListener("input",e=>{const f=e.target.closest(".form-proposta");if(f)totalProposta(f);});
+    lista.addEventListener("change",e=>{const f=e.target.closest(".form-proposta");if(f)totalProposta(f);});
     marcarNaoLidasChat(lista);
+    // Link vindo do sino ou do chat (ex.: meus-pedidos.html?pedido=12): mostra a aba certa, abre o pedido e rola até ele.
+    (()=>{
+      const alvo=new URLSearchParams(location.search).get("pedido");if(!alvo)return;
+      const card=lista.querySelector(`[data-ancora="${CSS.escape(alvo)}"]`);
+      if(!card){feedbackApi(msg,pagina==="recebidos"?`O pedido #PN-${alvo} não está mais aberto para propostas.`:`O pedido #PN-${alvo} não foi encontrado nesta página.`);return;}
+      const painel=card.closest('[role="tabpanel"]');
+      if(painel&&painel.hidden)document.querySelector(`[aria-controls="${painel.id}"]`)?.click();
+      for(let d=card.parentElement.closest("details");d;d=d.parentElement.closest("details"))d.open=true;
+      const det=card.querySelector("details.pedido-detalhes");if(det)det.open=true;
+      card.classList.add("pedido-destaque");
+      if("scrollRestoration" in history)history.scrollRestoration="manual";
+      const rolar=()=>card.scrollIntoView({block:"start"});
+      setTimeout(rolar,60);if(document.readyState!=="complete")addEventListener("load",()=>setTimeout(rolar,60),{once:true});
+      card.setAttribute("tabindex","-1");card.focus({preventScroll:true});
+      setTimeout(()=>card.classList.remove("pedido-destaque"),2600);
+    })();
     lista.addEventListener("click",async e=>{
       const b=e.target.closest("button[data-acao]");if(!b)return;
       const op=b.dataset.acao; if(!Object.hasOwn(PETNET_CONFIG.rotas,op))return;
@@ -1524,9 +1713,18 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     lista.addEventListener("submit",async e=>{
       const f=e.target;e.preventDefault();
       if(f.hasAttribute("data-avaliar"))return executarApi("fluxoAvaliar",{id:f.dataset.avaliar},{nota:Number(f.elements.nota.value),comentario:f.elements.comentario.value},{msg,sucesso:"Avaliação registrada."});
+      if(f.hasAttribute("data-contra")){
+        const valor=lerReais(f.elements.valor.value);
+        if(Number.isNaN(valor)||valor<=0)return feedbackApi(msg,"Informe o valor da contraproposta, por exemplo 70,00.");
+        return executarApi("fluxoContra",{id:f.dataset.contra,oferta:f.dataset.oferta},{valor},{msg,sucesso:"Contraproposta enviada. A loja tem até 48 h para responder."});
+      }
       if(!f.hasAttribute("data-propor"))return;
-      const descricao=f.elements.descricao.value.trim();if(!descricao)return feedbackApi(msg,"Descreva sua proposta.");
-      await executarApi("fluxoPropor",{id:f.dataset.propor},{shopId:idJava(f.elements.shop.value),descricao},{msg,recarregar:false,sucesso:"Proposta enviada. O cliente já pode vê-la em Meus pedidos.",depois:r=>{
+      const valor=lerReais(f.elements.valor.value);
+      if(Number.isNaN(valor)||valor<=0)return feedbackApi(msg,"Informe o valor dos serviços, por exemplo 80,00.");
+      if(!f.elements.horario.value)return feedbackApi(msg,"Informe a data e a hora do atendimento.");
+      if(new Date(f.elements.horario.value)<=new Date())return feedbackApi(msg,"A data e a hora do atendimento precisam ser no futuro.");
+      const descricao=f.elements.descricao.value.trim();
+      await executarApi("fluxoPropor",{id:f.dataset.propor},{shopId:idJava(f.elements.shop.value),descricao,valor,horario:f.elements.horario.value+":00"},{msg,recarregar:false,sucesso:"Proposta enviada. O cliente já pode vê-la em Meus pedidos.",depois:r=>{
         f.querySelector("[data-zap]").innerHTML=linkChat(f.dataset.propor,r.shopId??f.elements.shop.value,"Conversar com o cliente");
       }});
     });
@@ -2553,6 +2751,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       document.querySelector(".endereco-ajuda").textContent="Informe o endereço para que o cliente saiba onde será atendido.";
     }
     tiposArea.innerHTML = Object.entries(TIPOS).map(([k, v]) => `<label class="pill"><input type="checkbox" value="${esc(k)}"><span>${esc(v)}</span></label>`).join("");
+    if (API) form.querySelector('button[type="submit"]').insertAdjacentHTML("beforebegin", campoLevaTraz("ps"));
 
     cnpj.oninput = () => {
       cnpj.value = formatarCnpj(cnpj.value);
@@ -2584,7 +2783,9 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if (!(API ? enderecoApiValido(endereco,true) : enderecoCompleto(endereco))) { msg.textContent = "Preencha o endereço completo do estabelecimento."; return; }
       if (!tipos.length) { msg.textContent = "Marque pelo menos um tipo de serviço."; return; }
 
-      if (API) {try {return await executarApi("shopCriar",{},dtoShop({nome,cnpj:cnpj.value,telefone,endereco,tipos}),{msg,sucesso:"Pet shop registrado no servidor.",destino:"meus-petshops.html"});}catch(e){feedbackApi(msg,e.message);return;}}
+      const lt = API ? lerLevaTraz(form) : {};
+      if (lt.erro) { msg.textContent = lt.erro; return; }
+      if (API) {try {return await executarApi("shopCriar",{},dtoShop({nome,cnpj:cnpj.value,telefone,endereco,tipos,...lt}),{msg,sucesso:"Pet shop registrado no servidor.",destino:"meus-petshops.html"});}catch(e){feedbackApi(msg,e.message);return;}}
       const casas = ler("petnet_petshops");
       const duplicado = casas.some((c) => cnpjLimpo(c.cnpj) === cnpjNumero);
       if (duplicado) { msg.textContent = "Já existe um pet shop cadastrado com este CNPJ."; return; }
@@ -2648,6 +2849,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
             <div class="loja-servicos" aria-label="Serviços oferecidos">${(c.tipos || []).map((t) => `<span class="tag-servico">${esc(TIPOS[t] || t)}</span>`).join("") || '<span class="dica">Nenhum serviço marcado</span>'}</div>
             <ul class="info-linhas">
               <li class="info-linha">${icone("documento")}<span>CNPJ ${esc(c.cnpj)}</span></li>
+              ${API ? `<li class="info-linha">${icone("carro")}<span>${c.levaTraz ? `Leva e traz: ${Number(c.taxaLeva) ? esc(reais(c.taxaLeva)) : "grátis"}` : "Sem leva e traz"}</span></li>` : ""}
               <li class="info-linha">${icone("telefone")}<span>${esc(c.telefone)}</span></li>
               <li class="info-linha">${icone("local")}<span>${esc(enderecoTexto)}</span></li>
             </ul>
@@ -2674,6 +2876,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
             </div>
             <fieldset><legend class="titulo-secao-petshop">Serviços oferecidos</legend>
             <div class="opcoes">${tiposMarcados(c.tipos)}</div></fieldset>
+            ${API ? campoLevaTraz(k, c.levaTraz, c.taxaLeva) : ""}
             <div class="senha-petshop">
               <label for="${k}-senha">Senha da sua conta, para confirmar</label>
               <input type="password" id="${k}-senha" name="senha" autocomplete="current-password" required>
@@ -2776,7 +2979,9 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         if (temAtendimentoEmAberto(id) && (alterouEndereco || removeuServico || cnpjLimpo(anterior.cnpj) !== cnpjNumero)) {
           feedback.textContent = "Resolva as propostas e os serviços pendentes antes de alterar o endereço, CNPJ ou remover serviços oferecidos."; return;
         }
-        if (API) {try {const dto=dtoShop({nome,cnpj,telefone,endereco,tipos},anterior);return await executarApi("shopEditar",{id},dto,{msg:feedback,senhaConfirmacao:senha,sucesso:"Pet shop atualizado no servidor."});}catch(e){feedbackApi(feedback,e.message);return;}}
+        const lt = API ? lerLevaTraz(formEditar) : {};
+        if (lt.erro) { feedbackApi(feedback, lt.erro); return; }
+        if (API) {try {const dto=dtoShop({nome,cnpj,telefone,endereco,tipos,...lt},anterior);return await executarApi("shopEditar",{id},dto,{msg:feedback,senhaConfirmacao:senha,sucesso:"Pet shop atualizado no servidor."});}catch(e){feedbackApi(feedback,e.message);return;}}
         casas[indice] = { ...casas[indice], nome, cnpj, telefone, tipos, endereco };
         salvar("petnet_petshops", casas);
         aviso.className = "msg ok";
@@ -2854,8 +3059,9 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       painel.innerHTML = `<div class="chat-sem-conversa"><span class="estado-vazio-ic" aria-hidden="true">${icone("conversa")}</span><h2>Escolha uma conversa</h2><p class="sub">As mensagens ficam guardadas junto do pedido. O WhatsApp de cada lado só aparece depois que a proposta é aceita.</p></div>`;
     }
     function linkPedido(c) {
-      if (c.papel === "tutor") return "meus-pedidos.html";
-      return c.status === "ABERTO" ? "pedidos-recebidos.html" : "meus-servicos.html";
+      const q = "?pedido=" + encodeURIComponent(c.pedido);
+      if (c.papel === "tutor") return "meus-pedidos.html" + q;
+      return (c.status === "ABERTO" ? "pedidos-recebidos.html" : "meus-servicos.html") + q;
     }
     function avisoEncerrada(c) {
       if (c.status === "CANCELADO") return "O pedido foi cancelado. A conversa fica disponível só para leitura.";
@@ -3055,7 +3261,9 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     const pedidosAbertos = () => (estadoApi.pedidos || []).filter(p => p.status === "ABERTO");
     const faltandoNoPedido = (p, loja) => {
       const oferecidos = new Set(loja.servicos.map(s => String(s.id)));
-      return [...new Set((p.itens || []).filter(i => !oferecidos.has(String(i.servicoid))).map(i => i.servico))];
+      const faltam = [...new Set((p.itens || []).filter(i => !oferecidos.has(String(i.servicoid))).map(i => i.servico))];
+      if (p.levatraz && !loja.levaTraz) faltam.push("leva e traz");
+      return faltam;
     };
     const jaChamou = (p, loja) => (p.contatos || []).some(c => String(c.shopid) === String(loja.id));
 
@@ -3073,6 +3281,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           <div class="loja-servicos" aria-label="Serviços oferecidos">${l.servicos.map(s => `<span class="tag-servico">${esc(s.nome)}</span>`).join("") || '<span class="dica">Nenhum serviço ativo</span>'}</div>
           <p class="loja-linha">${icone("local")}<span><span class="sr-only">Endereço: </span>${esc(endereco || "Endereço não informado")}</span></p>
           <p class="loja-linha">${icone("telefone")}<span><span class="sr-only">Telefone: </span>${esc(telefoneTexto(l.telefone) || "Telefone não informado")}</span></p>
+          ${l.levaTraz ? `<p class="loja-linha loja-leva">${icone("carro")}<span>Leva e traz · ${Number(l.taxaLeva) ? esc(reais(l.taxaLeva)) : "grátis"}</span></p>` : ""}
         </div>
         ${l.proprio ? "" : `<button type="button" class="btn btn-ouro loja-acao" data-contatar="${esc(l.id)}">${icone("conversa")}Chamar no chat</button>`}
       </article>`;

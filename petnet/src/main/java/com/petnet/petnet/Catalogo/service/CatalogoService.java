@@ -51,7 +51,7 @@ public class CatalogoService {
 
         Long uid = SecurityUtils.getAuthenticatedUser().getId();
         StringBuilder sql = new StringBuilder("""
-                SELECT s.shop_id, s.shop_nome, s.shop_endereco, s.shop_cidade, s.shop_estado, s.shop_cep, s.shop_telefone,
+                SELECT s.shop_id, s.shop_nome, s.shop_endereco, s.shop_cidade, s.shop_estado, s.shop_cep, s.shop_telefone, s.shop_leva_traz, s.shop_taxa_leva,
                        coalesce(s.shop_avaliacao, 0) AS avaliacao,
                        (s.shop_dono_id IS NOT DISTINCT FROM ?) AS proprio,
                        (SELECT count(*) FROM ofertas o JOIN pedidos p ON p.pedi_id = o.pedi_id
@@ -99,6 +99,8 @@ public class CatalogoService {
             r.put("uf", l.get("shop_estado"));
             r.put("cep", l.get("shop_cep"));
             r.put("telefone", l.get("shop_telefone"));
+            r.put("levaTraz", Boolean.TRUE.equals(l.get("shop_leva_traz")));
+            r.put("taxaLeva", l.get("shop_taxa_leva"));
             r.put("avaliacao", ((Number) l.get("avaliacao")).doubleValue());
             r.put("avaliacoes", ((Number) l.get("avaliacoes")).longValue());
             r.put("concluidos", ((Number) l.get("concluidos")).longValue());
