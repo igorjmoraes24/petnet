@@ -38,6 +38,10 @@ document.addEventListener("submit", e => e.preventDefault(), true);
 (async function iniciarPetNet() {
   "use strict";
   const API = PETNET_CONFIG.modo === "api";
+  // PWA: registra o service worker (cache das páginas e tela sem conexão). Não guarda nada da API.
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
   const pagina = document.body.dataset.pagina;
   const TOKEN_KEY = "petnet_java_jwt";
   const USER_KEY = "petnet_java_user_id";

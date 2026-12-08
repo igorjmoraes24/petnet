@@ -49,6 +49,7 @@ O **PetNet** conecta tutores de pets e pet shops. O tutor monta **um pedido com 
 - O **WhatsApp** de cada lado só aparece depois que a proposta é aceita.
 - **Foto de perfil** e de pets, guardadas no PostgreSQL e reduzidas no navegador antes do envio.
 - Uma mesma conta pode agir como tutor e como pet shop.
+- **Instalável como app (PWA)**: no celular, "Instalar app" (Android) ou "Adicionar à Tela de Início" (iPhone) cria o ícone do PetNet, que abre em tela cheia, com atalhos para Novo pedido, Meus pedidos e Mensagens. Sem internet, mostra uma tela de "sem conexão" em vez do erro do navegador.
 
 ## Como funciona
 
@@ -178,7 +179,10 @@ petnet/
             ├── *.html              # uma página por tela
             ├── style.css           # design system completo
             ├── script.js           # toda a lógica, roteada por <body data-pagina>
-            ├── img/                # logo e mascote
+            ├── manifest.webmanifest # PWA: nome, cores, ícones e atalhos do app instalado
+            ├── sw.js               # service worker: cache das páginas e tela sem conexão
+            ├── offline.html        # tela mostrada quando não há internet
+            ├── img/                # logo, mascote e ícones do app
             └── fonts/              # Poppins
 ```
 
@@ -198,6 +202,7 @@ petnet/
 | Meus pet shops e cadastrar pet shop | `meus-petshops.html`, `cadastrar-petshop.html` |
 | Perfil | `perfil.html` |
 | Ajuda e contato | `contato.html` |
+| Sem conexão (PWA) | `offline.html` |
 
 ## API
 
@@ -365,6 +370,7 @@ erDiagram
 - Decisões sobre um pedido (aceitar, cancelar, concluir, enviar mensagem) **travam a linha do pedido** (`SELECT … FOR UPDATE`) para evitar condições de corrida.
 - O telefone/WhatsApp só é revelado **depois do aceite** da proposta.
 - Uploads são validados pelo conteúdo do arquivo e servidos com `X-Content-Type-Options: nosniff` e cache privado.
+- O service worker **nunca guarda respostas da API** (`/api/…`): pedidos, mensagens e fotos privadas não ficam salvos no aparelho. Só páginas, estilos, fontes e imagens públicas vão para o cache. A instalação do app exige **HTTPS** (ou `localhost`).
 
 ## Identidade visual
 
