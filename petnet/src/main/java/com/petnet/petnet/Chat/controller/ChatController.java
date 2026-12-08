@@ -1,8 +1,12 @@
 package com.petnet.petnet.Chat.controller;
 
 import com.petnet.petnet.Chat.service.ChatService;
+import com.petnet.petnet.Foto.controller.FotoController;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -32,4 +36,15 @@ public class ChatController {
     public Map<String, Object> enviar(@PathVariable Long pedido, @PathVariable Long shop, @RequestBody ChatService.NovaMensagem req) {
         return chat.enviar(pedido, shop, req);
     }
+
+    /** Imagem no chat (multipart: campo "foto" e, opcional, "texto" como legenda). */
+    @PostMapping(value = "/pedidos/{pedido}/lojas/{shop}/imagens", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> enviarImagem(@PathVariable Long pedido, @PathVariable Long shop,
+                                            @RequestParam("foto") MultipartFile foto, @RequestParam(value = "texto", required = false) String texto) {
+        return chat.enviarImagem(pedido, shop, FotoController.bytes(foto), texto);
+    }
+
+    @GetMapping("/imagens/{mensagem}")
+    public ResponseEntity<byte[]> imagem(@PathVariable Long mensagem) { return FotoController.imagem(chat.imagem(mensagem)); }
 }

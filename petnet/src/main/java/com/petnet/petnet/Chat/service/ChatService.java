@@ -110,7 +110,10 @@ public class ChatService {
 
     private List<Map<String, Object>> mensagens(Long conv, long depois) {
         long uid = uid();
-        return db.query("SELECT msg_id, autor_id, msg_texto, msg_datacri, msg_lida FROM mensagens WHERE conv_id = ? AND msg_id > ? ORDER BY msg_id LIMIT 500",
+        return db.query("""
+            SELECT m.msg_id, m.autor_id, m.msg_texto, m.msg_datacri, m.msg_lida, (i.msg_id IS NOT NULL) AS imagem
+            FROM mensagens m LEFT JOIN mensagem_imagens i ON i.msg_id = m.msg_id
+            WHERE m.conv_id = ? AND m.msg_id > ? ORDER BY m.msg_id LIMIT 500""",
                 (rs, n) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getLong(1));
@@ -118,8 +121,42 @@ public class ChatService {
                     m.put("texto", rs.getString(3));
                     m.put("data", rs.getTimestamp(4).toInstant().toString());
                     m.put("lida", rs.getTimestamp(5) != null);
+                    m.put("imagem", rs.getBoolean(6));
                     return m;
                 }, conv, depois);
+    }
+
+    // ---------- Imagens ----------
+    public static final int MAXIMO_IMAGENS = 20;
+
+    /** Envia uma imagem (com legenda opcional). Mesmas regras de escrita do texto; até 20 imagens por conversa. */
+    @Transactional
+    public Map<String, Object> enviarImagem(Long pedidoId, Long shopId, byte[] dados, String legenda) {
+        String texto = legenda == null ? "" : legenda.strip();
+        if (texto.length() > TAMANHO_MAXIMO) throw new RulesException("A legenda deve ter no máximo " + TAMANHO_MAXIMO + " caracteres.");
+        String tipo = com.petnet.petnet.Foto.service.FotoService.validar(dados);
+        db.queryForList("SELECT pedi_id FROM pedidos WHERE pedi_id = ? FOR UPDATE", pedidoId);
+        var c = contexto(pedidoId, shopId);
+        if (!podeEscrever(c)) throw new RulesException("Esta conversa está encerrada e fica disponível só para leitura.");
+        Long conv = convId(pedidoId, shopId, true);
+        Long total = db.queryForObject("SELECT count(*) FROM mensagem_imagens i JOIN mensagens m ON m.msg_id = i.msg_id WHERE m.conv_id = ?", Long.class, conv);
+        if (total != null && total >= MAXIMO_IMAGENS) throw new RulesException("Esta conversa já tem " + MAXIMO_IMAGENS + " imagens, o limite por conversa.");
+        Long id = db.queryForObject("INSERT INTO mensagens(conv_id, autor_id, msg_texto) VALUES (?, ?, ?) RETURNING msg_id", Long.class, conv, uid(), texto);
+        db.update("INSERT INTO mensagem_imagens(msg_id, img_tipo, img_dados) VALUES (?, ?, ?)", id, tipo, dados);
+        return mensagens(conv, id - 1).get(0);
+    }
+
+    /** Imagem de uma mensagem: só para quem participa da conversa. */
+    @Transactional(readOnly = true)
+    public com.petnet.petnet.Foto.service.FotoService.Foto imagem(Long msgId) {
+        var linhas = db.queryForList("""
+            SELECT c.pedi_id, c.shop_id, i.img_tipo, i.img_dados, m.msg_datacri
+            FROM mensagem_imagens i JOIN mensagens m ON m.msg_id = i.msg_id JOIN conversas c ON c.conv_id = m.conv_id
+            WHERE i.msg_id = ?""", msgId);
+        if (linhas.isEmpty()) throw new NotFoundException("Imagem não encontrada.");
+        var r = linhas.get(0);
+        contexto(num(r, "pedi_id"), num(r, "shop_id")); // confere o acesso
+        return new com.petnet.petnet.Foto.service.FotoService.Foto((String) r.get("img_tipo"), (byte[]) r.get("img_dados"), ((java.sql.Timestamp) r.get("msg_datacri")).getTime());
     }
 
     /** Abre a conversa: devolve o cabeçalho e as mensagens novas, marcando como lidas as recebidas. */
@@ -177,7 +214,8 @@ public class ChatService {
                     r.put("outro", tutor ? rs.getString("shop_nome") : rs.getString("user_nome"));
                     r.put("loja", rs.getString("shop_nome"));
                     r.put("status", rs.getString("pedi_status"));
-                    r.put("ultima", rs.getString("msg_texto"));
+                    String ultima = rs.getString("msg_texto");
+                    r.put("ultima", ultima == null || ultima.isBlank() ? "Foto" : ultima);
                     r.put("minha", rs.getBoolean("minha"));
                     r.put("data", rs.getTimestamp("msg_datacri").toInstant().toString());
                     r.put("naoLidas", rs.getLong("nao_lidas"));

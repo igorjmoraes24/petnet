@@ -314,18 +314,25 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     el.replaceChildren(img); el.classList.add("com-foto");
   }
   const aplicarFotosPets = (raiz) => raiz.querySelectorAll("[data-foto-pet]").forEach(el => aplicarFoto(el, `pets/${el.dataset.fotoPet}/foto`, versaoFotoPet(el.dataset.fotoPet)));
-  // Recorta no centro (quadrado) e reduz para até 512 px antes de enviar.
-  async function reduzirImagem(arquivo, lado = 512) {
+  // Recorta no centro (quadrado) e reduz para até 512 px antes de enviar. Com recortar=false, só reduz mantendo a proporção (lado maior = lado).
+  async function reduzirImagem(arquivo, lado = 512, recortar = true) {
     if (!arquivo) throw new ErroApi(0, "Escolha uma imagem.");
     if (!FOTO_TIPOS.includes(arquivo.type)) throw new ErroApi(0, "Formato não aceito. Use JPG, PNG ou WebP.");
     if (arquivo.size > 5 * 1024 * 1024) throw new ErroApi(0, "A foto deve ter no máximo 5 MB.");
     let bmp;
     try { bmp = await createImageBitmap(arquivo, { imageOrientation: "from-image" }); }
     catch (_) { throw new ErroApi(0, "Não foi possível ler esta imagem. Tente outro arquivo."); }
-    const corte = Math.min(bmp.width, bmp.height), t = Math.min(lado, corte);
-    const canvas = document.createElement("canvas"); canvas.width = canvas.height = t;
-    const ctx = canvas.getContext("2d"); ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bmp, (bmp.width - corte) / 2, (bmp.height - corte) / 2, corte, corte, 0, 0, t, t);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (recortar) {
+      const corte = Math.min(bmp.width, bmp.height), t = Math.min(lado, corte);
+      canvas.width = canvas.height = t; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(bmp, (bmp.width - corte) / 2, (bmp.height - corte) / 2, corte, corte, 0, 0, t, t);
+    } else {
+      const escala = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+      canvas.width = Math.max(1, Math.round(bmp.width * escala)); canvas.height = Math.max(1, Math.round(bmp.height * escala));
+      ctx.imageSmoothingQuality = "high"; ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    }
     if (bmp.close) bmp.close();
     const gerar = (tipo) => new Promise(ok => canvas.toBlob(ok, tipo, 0.86));
     let blob = await gerar("image/webp");
@@ -349,6 +356,42 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     return (await pedirFoto("PUT", rota, dados))?.versao ?? null;
   }
   const removerFoto = (rota) => pedirFoto("DELETE", rota);
+  // Envia uma imagem por POST (multipart, campo "foto") com campos extras opcionais.
+  async function postarImagem(rota, blob, campos = {}) {
+    const dados = new FormData();
+    dados.append("foto", blob, blob.type === "image/webp" ? "foto.webp" : "foto.jpg");
+    Object.entries(campos).forEach(([k, v]) => { if (v != null && v !== "") dados.append(k, v); });
+    return pedirFoto("POST", rota, dados);
+  }
+  // Miniaturas protegidas: <button data-img-rota="..."> recebe a imagem buscada com o token.
+  function carregarImagens(raiz) {
+    raiz.querySelectorAll("[data-img-rota]:not([data-img-ok])").forEach(async (el) => {
+      el.dataset.imgOk = "1";
+      const src = await urlFoto(el.dataset.imgRota, el.dataset.imgRota);
+      if (!src) { el.classList.add("img-falhou"); el.setAttribute("aria-label", "Não foi possível carregar a imagem"); return; }
+      const img = new Image(); img.alt = el.dataset.imgAlt || ""; img.src = src; img.decoding = "async";
+      await img.decode().catch(() => {});
+      el.replaceChildren(img); el.classList.add("img-pronta");
+    });
+  }
+  // Visualizador ampliado (um <dialog> só para o site todo). Esc e o botão fecham; o foco volta para a miniatura.
+  function abrirVisualizador(src, alt = "") {
+    let dlg = document.getElementById("visualizador");
+    if (!dlg) {
+      dlg = document.createElement("dialog"); dlg.id = "visualizador"; dlg.className = "visualizador";
+      dlg.setAttribute("aria-label", "Imagem ampliada");
+      dlg.innerHTML = `<button type="button" class="visualizador-fechar" aria-label="Fechar">${icone("fechar")}</button><img alt="">`;
+      dlg.querySelector("button").onclick = () => dlg.close();
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+      document.body.append(dlg);
+    }
+    const img = dlg.querySelector("img"); img.src = src; img.alt = alt;
+    dlg.showModal(); dlg.querySelector("button").focus();
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-img-rota].img-pronta"); if (!b) return;
+    abrirVisualizador(b.querySelector("img").src, b.dataset.imgAlt || "");
+  });
 
 // ---------- Chat: contador de mensagens não lidas ----------
 // Consulta o servidor a cada 30 s (só com a aba visível). A página Mensagens consulta mais rápido.
@@ -1015,6 +1058,8 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     remedio: '<path d="M10.5 20.5a5 5 0 0 1-7-7l6-6a5 5 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/>',
     relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     seta_dir: '<path d="m9 6 6 6-6 6"/>',
+    imagem: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+    fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
     carro: '<path d="M4 16.5V12l2.2-5h11.6l2.2 5v4.5"/><path d="M4 12h16"/><path d="M3 16.5h18"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
     dinheiro: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
     sino: '<path d="M6 9.5a6 6 0 0 1 12 0c0 4.5 1.8 6.5 2.5 7.5h-17c.7-1 2.5-3 2.5-7.5"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
@@ -1117,8 +1162,8 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     if (btnAvisos && painelAvisos) {
       const listaAvisos = document.getElementById("lista-avisos");
       const todas = document.getElementById("avisos-todas");
-      const iconeAviso = { NOVA_PROPOSTA: "documento", PROPOSTA_ACEITA: "check", PROPOSTA_RECUSADA: "pedidos", OUTRA_ESCOLHIDA: "pedidos", PEDIDO_CANCELADO: "pedidos", CLIENTE_CHAMOU: "catalogo", SERVICO_CONCLUIDO: "check", NOVA_AVALIACAO: "estrela", CONTRAPROPOSTA: "conversa", CONTRAPROPOSTA_ACEITA: "check", CONTRAPROPOSTA_RECUSADA: "documento", CONTRAPROPOSTA_EXPIRADA: "relogio" };
-      const tomAviso = { PROPOSTA_ACEITA: "ok", SERVICO_CONCLUIDO: "ok", NOVA_AVALIACAO: "ouro", PROPOSTA_RECUSADA: "neutro", OUTRA_ESCOLHIDA: "neutro", PEDIDO_CANCELADO: "neutro", CONTRAPROPOSTA_ACEITA: "ok", CONTRAPROPOSTA: "ouro", CONTRAPROPOSTA_EXPIRADA: "neutro" };
+      const iconeAviso = { NOVA_PROPOSTA: "documento", PROPOSTA_ACEITA: "check", PROPOSTA_RECUSADA: "pedidos", OUTRA_ESCOLHIDA: "pedidos", PEDIDO_CANCELADO: "pedidos", CLIENTE_CHAMOU: "catalogo", SERVICO_CONCLUIDO: "check", NOVA_AVALIACAO: "estrela", CONTRAPROPOSTA: "conversa", CONTRAPROPOSTA_ACEITA: "check", CONTRAPROPOSTA_RECUSADA: "documento", CONTRAPROPOSTA_EXPIRADA: "relogio", FOTOS_ATENDIMENTO: "imagem" };
+      const tomAviso = { PROPOSTA_ACEITA: "ok", SERVICO_CONCLUIDO: "ok", NOVA_AVALIACAO: "ouro", PROPOSTA_RECUSADA: "neutro", OUTRA_ESCOLHIDA: "neutro", PEDIDO_CANCELADO: "neutro", CONTRAPROPOSTA_ACEITA: "ok", CONTRAPROPOSTA: "ouro", CONTRAPROPOSTA_EXPIRADA: "neutro", FOTOS_ATENDIMENTO: "ok" };
       const quando = (iso) => {
         const min = Math.round((Date.now() - new Date(iso)) / 60000);
         if (min < 1) return "agora";
@@ -1559,6 +1604,16 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     const corLoja=id=>"cor-"+(Math.abs([...String(id)].reduce((a,c)=>a*31+c.charCodeAt(0),7))%4);
     const estadoOferta=o=>o.aceita?'<span class="selo verde">Aceita</span>':o.pendente&&o.negociacao==="PENDENTE"?'<span class="selo violeta">Aguardando a loja</span>':o.pendente?'<span class="selo laranja">Aguardando você</span>':'<span class="selo vermelho">Encerrada</span>';
     const formAvaliar=p=>`<form class="form-avaliacao" data-avaliar="${esc(p.id)}"><p>Como foi o atendimento?</p><fieldset class="escolha-nota"><legend class="sr-only">Nota de 1 a 5</legend>${[5,4,3,2,1].map(n=>`<input type="radio" name="nota" id="nota-${esc(p.id)}-${n}" value="${n}" required><label for="nota-${esc(p.id)}-${n}" title="${n} de 5">${icone("estrela")}<span class="sr-only">${n} de 5</span></label>`).join("")}</fieldset><label for="coment-${esc(p.id)}">Comentário (opcional)</label><textarea id="coment-${esc(p.id)}" name="comentario" maxlength="300" rows="2"></textarea><button class="btn btn-ouro btn-pequeno" type="submit">Enviar avaliação</button></form>`;
+    // ---------- Fotos do atendimento ("como ficou") ----------
+    const MAX_FOTOS=6;
+    const galeriaFotos=(p,editavel=false)=>{
+      const fs=p.fotos||[];
+      if(!fs.length&&!editavel)return "";
+      const itensGal=fs.map((f,i)=>`<li><button type="button" class="galeria-item" data-img-rota="fluxo/pedidos/${esc(p.id)}/fotos/${esc(f)}" data-img-alt="Foto ${i+1} do atendimento" aria-label="Ver foto ${i+1} ampliada"></button>${editavel?`<button type="button" class="galeria-remover" data-foto-remover="fluxo/pedidos/${esc(p.id)}/fotos/${esc(f)}" aria-label="Remover foto ${i+1}">${icone("lixeira")}</button>`:""}</li>`).join("");
+      const adicionar=editavel&&fs.length<MAX_FOTOS?`<li><button type="button" class="galeria-add" data-foto-add="${esc(p.id)}">${icone("imagem")}<span>Adicionar</span></button><input type="file" data-foto-input="${esc(p.id)}" data-restam="${MAX_FOTOS-fs.length}" accept="image/jpeg,image/png,image/webp" multiple hidden></li>`:"";
+      const dica=editavel?`<p class="dica">${fs.length?`${fs.length} de ${MAX_FOTOS} fotos.`:"Mostre ao cliente como o pet ficou."} O cliente recebe um aviso quando você envia.</p>`:"";
+      return `<div class="pedido-bloco"><h3>Fotos do atendimento</h3>${dica}<ul class="galeria">${itensGal}${adicionar}</ul></div>`;
+    };
     // ---------- Valor, horário e negociação de uma proposta ----------
     const prazoContra=o=>o.contradata?dataHoraTexto(new Date(new Date(o.contradata).getTime()+48*3600000).toISOString()):"";
     const precoProposta=o=>{
@@ -1619,6 +1674,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         return `<article data-ancora="${esc(p.id)}" class="card pedido-card"><details class="pedido-detalhes"${pendentes||avaliar?" open":""}><summary>${topoPedido(p,aviso+'<span class="seta-detalhes" aria-hidden="true"></span>')}</summary><div class="pedido-conteudo">
           ${infos(p)}
           <div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p)}</div>
+          ${galeriaFotos(p)}
           ${(p.contatos||[]).length?`<p class="chamados info-linha">${icone("catalogo")}<span>Chamados pelo catálogo: ${esc(p.contatos.map(c=>c.loja).join(", "))}</span></p><div class="acoes">${p.contatos.filter(c=>!p.ofertas.some(o=>String(o.shopid)===String(c.shopid))).map(c=>linkChat(p.id,c.shopid,"Conversar com "+c.loja)).join("")}</div>`:""}
           <div class="pedido-bloco"><h3>Propostas</h3><div class="propostas">${p.ofertas.map(o=>oferta(p,o)).join("")||'<p class="dica">Nenhuma proposta ainda. Os pet shops da região já podem ver este pedido.</p>'}</div></div>
           ${p.status==="ABERTO"?`<div class="pedido-acoes-finais">${botao("fluxoCancelar",p.id,"Cancelar pedido","","perigo btn-pequeno")}</div>`:""}
@@ -1641,6 +1697,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         :ps.map(p=>`<article data-ancora="${esc(p.id)}" class="card pedido-card cartao-recebido${(p.contatos||[]).length?" ped-chamado":""}"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">
           ${chamado(p)}${infos(p)}
           <div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p)}</div>
+          ${galeriaFotos(p)}
           <form class="form-proposta" data-propor="${esc(p.id)}" data-leva="${p.levatraz?"1":""}">
             ${lojas.length>1?`<label for="shop-${esc(p.id)}">Enviar como</label><select id="shop-${esc(p.id)}" name="shop" required>${lojas.map(l=>`<option value="${esc(l.id)}" data-leva="${l.levaTraz?"1":""}" data-taxa="${esc(l.taxaLeva??0)}"${lojaChamada(p,l)?" selected":""}>${esc(l.nome)}</option>`).join("")}</select>`:`<input type="hidden" name="shop" value="${esc(lojas[0].id)}" data-leva="${lojas[0].levaTraz?"1":""}" data-taxa="${esc(lojas[0].taxaLeva??0)}">`}
             <div class="linha proposta-campos">
@@ -1665,7 +1722,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const seloMinha=o=>o.aceita?'<span class="selo verde">Aceita</span>':o.pendente&&o.negociacao==="PENDENTE"?'<span class="selo laranja">Responda a contraproposta</span>':o.pendente?'<span class="selo laranja">Aguardando cliente</span>':'<span class="selo vermelho">Encerrada</span>';
         const responderContra=(p,o)=>p.status==="ABERTO"&&o.pendente&&o.negociacao==="PENDENTE"?botao("fluxoContraAceitar",p.id,`Aceitar ${reais(o.contravalor)}`,`data-oferta="${esc(o.id)}"`,"ouro btn-pequeno","check")+botao("fluxoContraRecusar",p.id,`Manter ${reais(o.valor)}`,`data-oferta="${esc(o.id)}"`,"borda btn-pequeno"):"";
         const minhaOferta=p=>p.ofertas.filter(o=>String(o.shopid)===l.id).map(o=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(l.id)}" aria-hidden="true">${esc(iniciais(l.nome).slice(0,1))}</span><div class="proposta-topo"><strong>Sua proposta</strong>${seloMinha(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}${negociacao(o,true)}${o.nota!=null?`<div class="avaliacao-feita"><span>Avaliação do cliente: ${estrelasSvg(o.nota)}</span>${o.comentario?`<span>"${esc(o.comentario)}"</span>`:""}</div>`:""}<div class="acoes">${responderContra(p,o)}${linkChat(p.id,l.id,"Conversar com o cliente")}</div></div></div>`).join("");
-        const render=p=>{const podeConcluir=p.status==="EM_ANDAMENTO"&&aceito(p);return `<article data-ancora="${esc(p.id)}" class="card pedido-card"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">${infos(p)}<div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p,podeConcluir)}</div>${minhaOferta(p)}${podeConcluir&&(p.itens||[]).filter(i=>!i.concluido).length>1?`<div class="pedido-acoes-finais">${botao("fluxoConcluir",p.id,"Concluir todos deste pedido","","ouro btn-pequeno","check")}</div>`:""}</div></article>`;};
+        const render=p=>{const podeConcluir=p.status==="EM_ANDAMENTO"&&aceito(p);return `<article data-ancora="${esc(p.id)}" class="card pedido-card"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">${infos(p)}<div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p,podeConcluir)}</div>${aceito(p)&&["EM_ANDAMENTO","CONCLUIDO"].includes(p.status)?galeriaFotos(p,true):""}${minhaOferta(p)}${podeConcluir&&(p.itens||[]).filter(i=>!i.concluido).length>1?`<div class="pedido-acoes-finais">${botao("fluxoConcluir",p.id,"Concluir todos deste pedido","","ouro btn-pequeno","check")}</div>`:""}</div></article>`;};
         const aguardando=registros.filter(p=>p.status==="ABERTO"&&p.ofertas.some(o=>String(o.shopid)===l.id&&o.pendente));
         const concluidos=registros.filter(p=>p.status==="CONCLUIDO"&&aceito(p));
         const encerrados=registros.filter(p=>!ativos.includes(p)&&!concluidos.includes(p)&&!aguardando.includes(p));
@@ -1688,6 +1745,28 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     lista.addEventListener("input",e=>{const f=e.target.closest(".form-proposta");if(f)totalProposta(f);});
     lista.addEventListener("change",e=>{const f=e.target.closest(".form-proposta");if(f)totalProposta(f);});
     marcarNaoLidasChat(lista);
+    carregarImagens(lista);
+    // Fotos do atendimento: escolher, reduzir (lado maior 1280 px), enviar uma a uma e recarregar.
+    lista.addEventListener("click",async e=>{
+      const add=e.target.closest("[data-foto-add]");
+      if(add){add.parentElement.querySelector("[data-foto-input]").click();return;}
+      const rem=e.target.closest("[data-foto-remover]");if(!rem)return;
+      if(!confirm("Remover esta foto do atendimento?"))return;
+      try{await pedirFoto("DELETE",rem.dataset.fotoRemover);sessionStorage.setItem("petnet_api_aviso","Foto removida.");location.reload();}
+      catch(er){feedbackApi(msg,er.detalhe||er.message);}
+    });
+    lista.addEventListener("change",async e=>{
+      const inp=e.target.closest("[data-foto-input]");if(!inp)return;
+      const arquivos=[...inp.files];inp.value="";if(!arquivos.length)return;
+      const restam=Number(inp.dataset.restam)||0;
+      if(arquivos.length>restam)feedbackApi(msg,`Só cabem mais ${restam===1?"1 foto":restam+" fotos"} neste pedido; as primeiras foram enviadas.`);
+      const botao=inp.parentElement.querySelector("[data-foto-add]");botao.disabled=true;botao.classList.add("enviando");
+      let enviadas=0;
+      try{for(const f of arquivos.slice(0,restam)){await postarImagem(`fluxo/pedidos/${encodeURIComponent(inp.dataset.fotoInput)}/fotos`,await reduzirImagem(f,1280,false));enviadas++;}}
+      catch(er){feedbackApi(msg,er.detalhe||er.message);}
+      finally{botao.disabled=false;botao.classList.remove("enviando");}
+      if(enviadas){sessionStorage.setItem("petnet_api_aviso",enviadas===1?"Foto enviada ao cliente.":`${enviadas} fotos enviadas ao cliente.`);location.reload();}
+    });
     // Link vindo do sino ou do chat (ex.: meus-pedidos.html?pedido=12): mostra a aba certa, abre o pedido e rola até ele.
     (()=>{
       const alvo=new URLSearchParams(location.search).get("pedido");if(!alvo)return;
@@ -3080,6 +3159,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         <ol class="chat-mensagens" id="chat-mensagens" aria-label="Mensagens" aria-live="polite" tabindex="0"></ol>
         ${c.podeEscrever ? `<form class="chat-form" id="chat-form">
           <label class="sr-only" for="chat-texto">Mensagem para ${esc(c.outro)}</label>
+          <button class="chat-anexo" type="button" id="chat-anexo" aria-label="Enviar foto" title="Enviar foto">${icone("imagem")}</button><input type="file" id="chat-arquivo" accept="image/jpeg,image/png,image/webp" hidden>
           <textarea id="chat-texto" rows="1" maxlength="1000" placeholder="Escreva uma mensagem" autocomplete="off" required></textarea>
           <button class="btn btn-ouro chat-enviar" type="submit" aria-label="Enviar mensagem">${icone("enviar")}</button>
         </form><p class="msg chat-erro" id="chat-erro" role="alert"></p>` : `<p class="chat-encerrada">${icone("cadeado")}${esc(avisoEncerrada(c))}</p>`}`;
@@ -3091,11 +3171,28 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         campo.addEventListener("input", ajustar);
         // Enter envia; Shift+Enter quebra a linha.
         campo.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+        // Foto: reduz no navegador (lado maior 1280 px) e envia; o texto digitado vai junto como legenda.
+        const anexo = document.getElementById("chat-anexo"), arquivo = document.getElementById("chat-arquivo");
+        anexo.addEventListener("click", () => arquivo.click());
+        arquivo.addEventListener("change", async () => {
+          const f = arquivo.files[0]; arquivo.value = "";
+          if (!f || enviando) return;
+          const erro = document.getElementById("chat-erro"); erro.textContent = ""; erro.className = "msg chat-erro";
+          enviando = true; anexo.disabled = true; anexo.classList.add("enviando"); form.querySelector('button[type="submit"]').disabled = true;
+          try {
+            const blob = await reduzirImagem(f, 1280, false);
+            const m = await postarImagem(`chat/pedidos/${encodeURIComponent(c.pedido)}/lojas/${encodeURIComponent(c.shopId)}/imagens`, blob, { texto: campo.value.trim() });
+            campo.value = ""; ajustar();
+            acrescentar([m]);
+            carregarLista();
+          } catch (er) { feedbackApi(erro, er.detalhe || er.message || "Não foi possível enviar a foto. Tente de novo."); }
+          finally { enviando = false; anexo.disabled = false; anexo.classList.remove("enviando"); form.querySelector('button[type="submit"]').disabled = false; }
+        });
         form.addEventListener("submit", async e => {
           e.preventDefault();
           const texto = campo.value.trim();
           if (!texto || enviando) return;
-          enviando = true; form.querySelector("button").disabled = true;
+          enviando = true; form.querySelector('button[type="submit"]').disabled = true;
           const erro = document.getElementById("chat-erro"); erro.textContent = ""; erro.className = "msg chat-erro";
           try {
             const m = await chamar("chatEnviar", { pedido: c.pedido, loja: c.shopId }, { texto });
@@ -3103,7 +3200,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
             acrescentar([m]);
             carregarLista();
           } catch (er) { feedbackApi(erro, er.detalhe || (er instanceof ErroApi && !er.status ? er.message : "Não foi possível enviar. Tente de novo.")); }
-          finally { enviando = false; form.querySelector("button").disabled = false; campo.focus(); }
+          finally { enviando = false; form.querySelector('button[type="submit"]').disabled = false; campo.focus(); }
         });
         if (matchMedia("(min-width: 900px)").matches) campo.focus();
       }
@@ -3118,12 +3215,13 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       for (const m of novas) {
         const dia = diaChave(m.data);
         if (dia !== ultimoDia) { html += `<li class="chat-dia"><span>${esc(diaTexto(m.data))}</span></li>`; ultimoDia = dia; }
-        html += `<li class="chat-bolha${m.minha ? " minha" : ""}" data-id="${esc(m.id)}"><p>${esc(m.texto)}</p><span class="chat-meta"><time datetime="${esc(m.data)}">${esc(hora(m.data))}</time>${m.minha ? `<span class="chat-visto" hidden>${icone("check")}Visto</span>` : ""}</span></li>`;
+        html += `<li class="chat-bolha${m.minha ? " minha" : ""}${m.imagem ? " com-imagem" : ""}" data-id="${esc(m.id)}">${m.imagem ? `<button type="button" class="chat-img" data-img-rota="chat/imagens/${esc(m.id)}" data-img-alt="${esc(m.minha ? "Foto que você enviou" : "Foto enviada por " + conversa.outro)}" aria-label="Ver foto ampliada"></button>` : ""}${m.texto ? `<p>${esc(m.texto)}</p>` : ""}<span class="chat-meta"><time datetime="${esc(m.data)}">${esc(hora(m.data))}</time>${m.minha ? `<span class="chat-visto" hidden>${icone("check")}Visto</span>` : ""}</span></li>`;
         ultimoId = Math.max(ultimoId, m.id);
       }
       if (!ol.children.length && !novas.length) html = `<li class="chat-inicio">${conversa.podeEscrever ? `Comece a conversa com ${esc(conversa.outro)}. Combine horários, valores e detalhes do atendimento por aqui.` : "Nenhuma mensagem nesta conversa."}</li>`;
       else ol.querySelector(".chat-inicio")?.remove();
       ol.insertAdjacentHTML("beforeend", html);
+      carregarImagens(ol);
       if (noFim || novas.some(m => m.minha)) ol.scrollTop = ol.scrollHeight;
     }
     // "Visto" só na última mensagem minha que o outro lado já leu.

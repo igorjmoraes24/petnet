@@ -843,3 +843,38 @@ main.pagina-chat{padding-top:clamp(16px,3vw,32px);padding-bottom:clamp(16px,3vw,
 .contra-linha input{flex:1;min-width:0;max-width:240px}
 .form-contra .dica{display:block;margin-top:6px}
 .loja-leva .ic{color:var(--violeta)}
+
+/* ---------- Fase 3: imagens no chat e fotos do atendimento ---------- */
+.chat-anexo{flex:none;width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--borda);border-radius:50%;background:var(--superficie);color:var(--violeta-texto);cursor:pointer;transition:background-color .15s,border-color .15s}
+.chat-anexo:hover{background:var(--violeta-suave);border-color:var(--violeta-borda)}
+.chat-anexo:focus-visible{outline:none;box-shadow:var(--foco)}
+.chat-anexo:disabled{cursor:progress;opacity:.6}
+.chat-anexo .ic{width:22px;height:22px;margin:0}
+.chat-anexo.enviando .ic,.galeria-add.enviando .ic{animation:pulsar 1s ease-in-out infinite}
+@keyframes pulsar{50%{opacity:.35}}
+.chat-bolha.com-imagem{padding:5px 5px 6px}
+.chat-bolha.com-imagem p{padding:4px 8px 0}
+.chat-bolha.com-imagem .chat-meta{padding:0 8px}
+.chat-img{display:block;width:min(260px,60vw);aspect-ratio:4/3;padding:0;border:0;border-radius:14px;background:var(--superficie-2);overflow:hidden;cursor:zoom-in}
+.chat-img.img-pronta{aspect-ratio:auto;max-height:320px;background:none}
+.chat-img img{display:block;width:100%;height:100%;max-height:320px;object-fit:cover}
+.chat-img:focus-visible,.galeria-item:focus-visible,.galeria-add:focus-visible,.galeria-remover:focus-visible{outline:none;box-shadow:var(--foco)}
+.img-falhou{cursor:default}
+.galeria{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.galeria li{position:relative}
+.galeria-item,.galeria-add{display:block;width:100%;aspect-ratio:1;padding:0;border-radius:14px;overflow:hidden;cursor:zoom-in;border:1px solid var(--borda);background:var(--superficie-2)}
+.galeria-item img{display:block;width:100%;height:100%;object-fit:cover}
+.galeria-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;border:1.5px dashed var(--violeta-borda);background:var(--violeta-suave);color:var(--violeta-texto);font:inherit;font-size:.82rem;font-weight:600}
+.galeria-add:hover{border-color:var(--violeta)}
+.galeria-add .ic{width:22px;height:22px}
+.galeria-remover{position:absolute;top:6px;right:6px;width:30px;height:30px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:rgba(10,15,45,.72);color:#fff;cursor:pointer}
+.galeria-remover:hover{background:var(--erro)}
+.galeria-remover .ic{width:16px;height:16px}
+.visualizador{padding:0;border:0;background:none;max-width:min(96vw,1100px);max-height:92dvh;overflow:visible}
+.visualizador::backdrop{background:rgba(10,15,45,.86)}
+.visualizador img{display:block;max-width:min(96vw,1100px);max-height:88dvh;border-radius:14px;object-fit:contain}
+.visualizador-fechar{position:fixed;top:14px;right:14px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+.visualizador-fechar:hover{background:rgba(255,255,255,.26)}
+.visualizador-fechar:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ouro)}
+.visualizador-fechar .ic{width:22px;height:22px}
+@media (prefers-reduced-motion:reduce){.chat-anexo.enviando .ic,.galeria-add.enviando .ic{animation:none}}

@@ -41,9 +41,10 @@ O **PetNet** conecta tutores de pets e pet shops. O tutor monta **um pedido com 
 - Cadastro de um ou mais estabelecimentos com os serviços oferecidos e, se quiser, **leva e traz** com taxa fixa.
 - **Pedidos recebidos**: pedidos abertos da região que a loja atende por inteiro. Os pedidos em que o cliente chamou a loja pelo catálogo aparecem destacados no topo.
 - **Meus serviços**: conclusão de cada serviço, de um pedido inteiro ou de todos os pendentes de uma vez.
+- **Fotos do atendimento**: até 6 fotos de "como ficou" por pedido, que o cliente vê no pedido e recebe aviso no sino.
 
 **Para os dois**
-- **Chat por pedido** entre tutor e cada pet shop, com contador de não lidas, "visto" e conversa só para leitura quando o pedido termina.
+- **Chat por pedido** entre tutor e cada pet shop, com **fotos** (até 20 por conversa, com legenda e visualização ampliada), contador de não lidas, "visto" e conversa só para leitura quando o pedido termina.
 - **Central de notificações** (o sino no topo): avisos de nova proposta, proposta aceita ou recusada, cliente que chamou pelo catálogo, pedido cancelado ou concluído e nova avaliação. Clicar no aviso abre o pedido.
 - O **WhatsApp** de cada lado só aparece depois que a proposta é aceita.
 - **Foto de perfil** e de pets, guardadas no PostgreSQL e reduzidas no navegador antes do envio.
@@ -270,6 +271,8 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | `GET` | `/api/chat/nao-lidas` | Total de mensagens não lidas |
 | `GET` | `/api/chat/pedidos/{pedido}/lojas/{shop}?depois={id}` | Abre a conversa e marca as recebidas como lidas |
 | `POST` | `/api/chat/pedidos/{pedido}/lojas/{shop}/mensagens` | Envia uma mensagem (até 1000 caracteres) |
+| `POST` | `/api/chat/pedidos/{pedido}/lojas/{shop}/imagens` | Envia uma foto (multipart `foto`, legenda opcional em `texto`) |
+| `GET` | `/api/chat/imagens/{mensagem}` | Mostra a foto de uma mensagem (só para quem participa) |
 
 </details>
 
@@ -293,6 +296,8 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | `GET` | `/api/fotos` | Versões das fotos da conta (para cache) |
 | `PUT` `GET` `DELETE` | `/api/pets/{id}/foto` | Envia (multipart, campo `foto`), vê ou remove a foto de um pet |
 | `PUT` `GET` `DELETE` | `/api/users/me/foto` | Envia, vê ou remove a foto de perfil |
+| `POST` | `/api/fluxo/pedidos/{id}/fotos` | Pet shop escolhido envia uma foto do atendimento (até 6) |
+| `GET` `DELETE` | `/api/fluxo/pedidos/{id}/fotos/{foto}` | Vê (tutor ou loja) ou remove (loja) uma foto do atendimento |
 
 Os formatos aceitos são JPG, PNG e WebP, de até 5 MB. O servidor confere o formato pelo conteúdo do arquivo.
 
@@ -325,7 +330,9 @@ psql -U postgres -d petnetdev -f petnet/src/main/resources/schema.sql
 | `ofertas` | Propostas (valor, horário, leva e traz, contraproposta) e avaliações |
 | `pedido_contatos` | Lojas chamadas pelo catálogo |
 | `conversas` / `mensagens` | Chat por pedido e loja |
-| `pet_fotos` / `usuario_fotos` | Fotos guardadas em `bytea` |
+| `pet_fotos` / `usuario_fotos` | Fotos de pets e de perfil, em `bytea` |
+| `mensagem_imagens` | Fotos enviadas no chat |
+| `pedido_fotos` | Fotos do atendimento enviadas pelo pet shop |
 | `notificacoes` | Avisos da central de notificações (o sino) |
 | `petnet_contatos` | Mensagens enviadas em Ajuda e contato |
 
@@ -346,6 +353,8 @@ erDiagram
     pedidos ||--o{ conversas : ""
     pet_shops ||--o{ conversas : ""
     conversas ||--o{ mensagens : "tem"
+    mensagens ||--o| mensagem_imagens : "pode ter"
+    pedidos ||--o{ pedido_fotos : "recebe"
     usuarios ||--o{ notificacoes : "recebe"
 ```
 

@@ -18,7 +18,8 @@ import java.util.*;
 public class FluxoService {
     private final JdbcTemplate db;
     private final NotificacaoService avisos;
-    public FluxoService(JdbcTemplate db, NotificacaoService avisos) { this.db = db; this.avisos = avisos; }
+    private final com.petnet.petnet.Foto.service.AtendimentoFotoService fotos;
+    public FluxoService(JdbcTemplate db, NotificacaoService avisos, com.petnet.petnet.Foto.service.AtendimentoFotoService fotos) { this.db = db; this.avisos = avisos; this.fotos = fotos; }
 
     // ---------- Avisos para a central de notificações ----------
     private static String linkTutor(Long id){return "meus-pedidos.html?pedido="+id;}
@@ -81,7 +82,7 @@ public class FluxoService {
     private List<Map<String,Object>> lista(String cond,boolean doTutor,Object... args) {
         expirarContrapropostas();
         var rows=db.queryForList("SELECT p.pedi_id AS id,p.user_tutor_id AS tutorid,p.pedi_status AS status,p.pedi_datacri AS datacri,p.pedi_agendamento AS agendamento,p.pedi_observacoes AS observacoes,p.pedi_leva_traz AS levatraz FROM pedidos p WHERE "+cond+" ORDER BY p.pedi_id DESC",args);
-        for(var r:rows){long id=numero(r,"id"); r.put("itens",itens(id));r.put("ofertas",ofertas(id,doTutor));r.put("contatos",contatos(id,doTutor));}
+        for(var r:rows){long id=numero(r,"id"); r.put("itens",itens(id));r.put("ofertas",ofertas(id,doTutor));r.put("contatos",contatos(id,doTutor));r.put("fotos",fotos.ids(id));}
         return rows;
     }
     // ---------- Contraproposta: vale 48 h; depois disso, vale o valor original ----------

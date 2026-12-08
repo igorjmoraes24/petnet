@@ -175,7 +175,26 @@ ALTER TABLE ofertas   ADD COLUMN IF NOT EXISTS ofer_contra_data  timestamptz;   
 -- Estado da negociação: nulo (sem contraproposta), PENDENTE, ACEITA, RECUSADA (loja manteve o valor) ou EXPIRADA (48 h sem resposta)
 ALTER TABLE ofertas   ADD COLUMN IF NOT EXISTS ofer_negociacao  varchar(20);
 
+-- ---------- Imagens no chat e fotos do atendimento ----------
+-- Imagem anexada a uma mensagem do chat (a mensagem pode ter texto vazio). Até 20 por conversa.
+CREATE TABLE IF NOT EXISTS mensagem_imagens (
+    msg_id     bigint PRIMARY KEY REFERENCES mensagens(msg_id) ON DELETE CASCADE,
+    img_tipo   varchar(20) NOT NULL,
+    img_dados  bytea NOT NULL
+);
+
+-- Fotos de "como ficou" enviadas pelo pet shop escolhido. Até 6 por pedido.
+CREATE TABLE IF NOT EXISTS pedido_fotos (
+    foto_id       bigserial PRIMARY KEY,
+    pedi_id       bigint NOT NULL REFERENCES pedidos(pedi_id) ON DELETE CASCADE,
+    shop_id       bigint NOT NULL REFERENCES pet_shops(shop_id) ON DELETE CASCADE,
+    foto_tipo     varchar(20) NOT NULL,
+    foto_dados    bytea NOT NULL,
+    foto_datacri  timestamptz NOT NULL DEFAULT now()
+);
+
 -- ---------- Índices ----------
+CREATE INDEX IF NOT EXISTS pedido_fotos_pedido_idx ON pedido_fotos (pedi_id, foto_id);
 CREATE INDEX IF NOT EXISTS notificacoes_usuario_idx    ON notificacoes (user_id, notif_id DESC);
 CREATE INDEX IF NOT EXISTS notificacoes_nao_lidas_idx  ON notificacoes (user_id) WHERE notif_lida IS NULL;
 CREATE INDEX IF NOT EXISTS petnet_pedidos_tutor     ON pedidos (user_tutor_id);

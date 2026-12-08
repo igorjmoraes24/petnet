@@ -122,7 +122,7 @@ public class FotoService {
     }
 
     /** Confere tamanho e o formato pelos primeiros bytes do arquivo (não confia no Content-Type enviado). */
-    static String validar(byte[] d) {
+    public static String validar(byte[] d) {
         if (d == null || d.length == 0) throw new RulesException("Escolha uma imagem.");
         if (d.length > TAMANHO_MAXIMO) throw new RulesException("A foto deve ter no máximo 5 MB.");
         if (d.length > 3 && (d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8 && (d[2] & 0xFF) == 0xFF) return "image/jpeg";

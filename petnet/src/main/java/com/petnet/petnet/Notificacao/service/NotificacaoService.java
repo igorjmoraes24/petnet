@@ -31,6 +31,7 @@ public class NotificacaoService {
     public static final String CONTRAPROPOSTA_ACEITA = "CONTRAPROPOSTA_ACEITA";
     public static final String CONTRAPROPOSTA_RECUSADA = "CONTRAPROPOSTA_RECUSADA";
     public static final String CONTRAPROPOSTA_EXPIRADA = "CONTRAPROPOSTA_EXPIRADA";
+    public static final String FOTOS_ATENDIMENTO = "FOTOS_ATENDIMENTO";
 
     private static final int MAX_TEXTO = 300;
 
@@ -42,6 +43,13 @@ public class NotificacaoService {
     public void avisar(long userId, String tipo, String texto, String link) {
         String t = texto.length() > MAX_TEXTO ? texto.substring(0, MAX_TEXTO - 1) + "…" : texto;
         db.update("INSERT INTO notificacoes(user_id, notif_tipo, notif_texto, notif_link) VALUES (?, ?, ?, ?)", userId, tipo, t, link);
+    }
+
+    /** Como avisar, mas não repete o mesmo aviso (tipo + link) para o usuário dentro do intervalo indicado. Evita uma enxurrada ao enviar várias fotos seguidas. */
+    public void avisarSemRepetir(long userId, String tipo, String texto, String link, int minutos) {
+        Boolean recente = db.queryForObject("SELECT EXISTS (SELECT 1 FROM notificacoes WHERE user_id = ? AND notif_tipo = ? AND notif_link IS NOT DISTINCT FROM ? AND notif_datacri > now() - make_interval(mins => ?))",
+                Boolean.class, userId, tipo, link, minutos);
+        if (!Boolean.TRUE.equals(recente)) avisar(userId, tipo, texto, link);
     }
 
     /** Os 50 avisos mais recentes da conta. */
