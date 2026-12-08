@@ -1237,3 +1237,48 @@ body .pill input:checked+span{background:var(--ouro-grad);color:#1a1230;border-c
 .pill input:focus-visible+span{outline-color:var(--ouro-no-claro)}
 :is(.card,.hero,.filtros,.filtros-recebidos,dialog,.modal-content,.modal-conteudo,.modal-card) .pill input:focus-visible+span{outline-color:var(--ouro)}
 .card.msg.erro{color:#ff9eaf}.card.msg.ok{color:#8ff0b5}
+
+/* ===== Catálogo de pet shops ===== */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.filtros form .btn{margin-top:18px}
+.filtros .filtro-rotulo{display:block;margin:14px 0 6px;cursor:default;font-size:.85rem}
+.filtros .filtro-rotulo:first-child{margin-top:0}
+.filtros input[type=search]{width:100%;height:auto;padding:12px 14px;border-radius:10px;border:1px solid #7861ff88;background:#0A0F2D;color:var(--gelo);font:1rem 'Poppins',sans-serif;accent-color:auto}
+.filtro-servicos{border:0;padding:0;margin:18px 0 0;min-width:0}
+.filtro-servicos legend{font-size:.85rem;padding:0}
+.dica-filtro{font-size:.75rem;opacity:.65;margin:2px 0 10px}
+.filtros #f-servicos{display:flex;flex-wrap:wrap;gap:8px}
+.filtros #f-servicos .pill{margin:0}
+.filtros #f-servicos .pill input{width:100%;height:100%}
+.contador-catalogo{font-size:.85rem;opacity:.75;margin:0 0 12px}
+#lista[aria-busy="true"]{opacity:.55;transition:opacity .2s}
+.loja{display:grid;gap:10px;margin-bottom:14px;padding:20px 22px}
+.loja-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.loja-cabecalho h3{font-size:1.1rem;margin:0}
+.loja-cabecalho .selo{margin:0}
+.loja-reputacao{font-size:.85rem;margin:0}
+.loja-estrelas{color:var(--ouro);letter-spacing:1px}
+.loja-servicos{display:flex;flex-wrap:wrap;gap:6px}
+.tag-servico{font-size:.75rem;padding:3px 10px;border-radius:99px;border:1px solid rgba(120,97,255,.55);background:rgba(120,97,255,.12)}
+.loja-linha{font-size:.85rem;margin:0;opacity:.9}
+.loja-rotulo{display:inline-block;min-width:72px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;opacity:.6}
+.loja .btn{justify-self:start;margin-top:4px}
+.dialogo-contato{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 32px);overflow:auto;max-width:560px;width:calc(100% - 32px);color:var(--gelo);background:var(--azul2,#161C52);padding:26px}
+.dialogo-contato::backdrop{background:rgba(5,8,25,.72)}
+.dialogo-contato h2{margin:0 0 10px;font-size:1.2rem}
+.dialogo-contato form .btn{width:auto;margin-top:0}
+.lista-opcoes-pedido{border:0;padding:0;margin:14px 0 0;display:grid;gap:10px;max-height:46vh;overflow:auto}
+.opcao-pedido{display:flex;gap:12px;align-items:flex-start;margin:0;padding:12px 14px;border:1px solid var(--borda,#7861ff55);border-radius:14px;cursor:pointer}
+.opcao-pedido input{margin-top:4px;accent-color:var(--ouro);width:18px;height:18px;flex:none}
+.opcao-pedido>span{display:grid;gap:2px;font-size:.88rem}
+.opcao-pedido small{font-size:.76rem;opacity:.75}
+.opcao-pedido:has(input:checked){border-color:var(--ouro)}
+.opcao-pedido.desativada{opacity:.55;cursor:not-allowed}
+.opcao-pedido .aviso-incompativel{color:#ff9eaf;opacity:1}
+.opcao-pedido .aviso-chamado{color:#8ff0b5;opacity:1}
+.pill.pill-indisponivel{opacity:.4;cursor:not-allowed}
+.pill.pill-indisponivel input{cursor:not-allowed}
+.pedido-loja-alvo{margin:0 0 18px;opacity:1;font-size:.88rem}
+.ped-chamado{border-color:rgba(249,199,79,.55)}
+.selo-chamado{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.82rem;margin:8px 0}
+.selo-chamado .selo{background:var(--ouro-grad,#F9C74F);color:#1a1230;margin:0}

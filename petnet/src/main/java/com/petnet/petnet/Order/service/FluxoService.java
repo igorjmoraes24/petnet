@@ -18,6 +18,7 @@ public class FluxoService {
     public record NovaOferta(Long shopId, String descricao) {}
     public record Avaliacao(Integer nota, String comentario) {}
     public record Contato(String assunto,String mensagem) {}
+    public record NovoContato(Long shopId) {}
     @Transactional public void contato(Contato req){exigir(req!=null,"Mensagem inválida.");String assunto=texto(req.assunto(),50),msg=texto(req.mensagem(),600);exigir(!assunto.isBlank()&&msg.length()>=10,"Informe assunto e mensagem com pelo menos 10 caracteres.");db.update("INSERT INTO petnet_contatos(user_id,assunto,mensagem) VALUES (?,?,?)",uid(),assunto,msg);}
     private Long uid() { return SecurityUtils.getAuthenticatedUser().getId(); }
     private Map<String,Object> um(String sql, Object... args) {
@@ -42,13 +43,40 @@ public class FluxoService {
         String sql="SELECT o.ofer_id AS id,o.shop_id AS shopid,o.ofer_desc AS descricao,o.ofer_status AS pendente,o.ofer_aceita AS aceita,o.ofer_ava_nota AS nota,o.ofer_ava_desc AS comentario,coalesce(o.ofer_shop_nome,l.shop_nome) AS loja,coalesce(o.ofer_shop_endereco,l.shop_endereco) AS endereco,coalesce(o.ofer_shop_cidade,l.shop_cidade) AS cidade,coalesce(o.ofer_shop_estado,l.shop_estado) AS uf,coalesce(o.ofer_shop_cep,l.shop_cep) AS cep FROM ofertas o JOIN pet_shops l ON l.shop_id=o.shop_id WHERE o.pedi_id=?";
         return doTutor?db.queryForList(sql+" ORDER BY o.ofer_id",id):db.queryForList(sql+" AND l.shop_dono_id=? ORDER BY o.ofer_id",id,uid());
     }
+    /** Lojas que o tutor chamou pelo catálogo. Para o pet shop, só as lojas do próprio usuário. */
+    private List<Map<String,Object>> contatos(Long id,boolean doTutor) {
+        String sql="SELECT c.shop_id AS shopid,l.shop_nome AS loja,c.contato_datacri AS datacri FROM pedido_contatos c JOIN pet_shops l ON l.shop_id=c.shop_id WHERE c.pedi_id=?";
+        return doTutor?db.queryForList(sql+" ORDER BY c.contato_id",id):db.queryForList(sql+" AND l.shop_dono_id=? ORDER BY c.contato_id",id,uid());
+    }
     private List<Map<String,Object>> lista(String cond,boolean doTutor,Object... args) {
         var rows=db.queryForList("SELECT p.pedi_id AS id,p.user_tutor_id AS tutorid,p.pedi_status AS status,p.pedi_datacri AS datacri,p.pedi_agendamento AS agendamento,p.pedi_observacoes AS observacoes FROM pedidos p WHERE "+cond+" ORDER BY p.pedi_id DESC",args);
-        for(var r:rows){long id=numero(r,"id"); r.put("itens",itens(id));r.put("ofertas",ofertas(id,doTutor));}
+        for(var r:rows){long id=numero(r,"id"); r.put("itens",itens(id));r.put("ofertas",ofertas(id,doTutor));r.put("contatos",contatos(id,doTutor));}
         return rows;
     }
     @Transactional(readOnly=true) public List<Map<String,Object>> meus(){return lista("p.user_tutor_id=?",true,uid());}
-    @Transactional(readOnly=true) public List<Map<String,Object>> disponiveis(){return lista("p.pedi_status='ABERTO' AND p.user_tutor_id<>?",false,uid());}
+    /** Pedidos em que o cliente chamou uma das lojas do usuário aparecem primeiro. */
+    @Transactional(readOnly=true) public List<Map<String,Object>> disponiveis(){
+        var rows=new ArrayList<>(lista("p.pedi_status='ABERTO' AND p.user_tutor_id<>?",false,uid()));
+        rows.sort(Comparator.comparing(r->((List<?>)r.get("contatos")).isEmpty()));
+        return rows;
+    }
+    /** Tutor chama um pet shop do catálogo usando um pedido aberto. Repetir o contato não duplica o registro. */
+    @Transactional public Map<String,Object> contatar(Long id,NovoContato req){
+        var p=travar(id);tutor(p);exigir(estado(p,"ABERTO"),"Só é possível chamar pet shops com um pedido aberto.");
+        exigir(req!=null && req.shopId()!=null,"Escolha um pet shop.");
+        var l=um("SELECT shop_id,shop_nome,shop_telefone,shop_dono_id FROM pet_shops WHERE shop_id=?",req.shopId());
+        exigir(!Objects.equals(l.get("shop_dono_id")==null?null:numero(l,"shop_dono_id"),uid()),"Você não pode chamar o seu próprio pet shop.");
+        String phone=String.valueOf(l.get("shop_telefone")).replaceAll("[^0-9]","");
+        exigir(phone.matches("[1-9][0-9]{9,10}"),"Este pet shop não tem um telefone válido cadastrado.");
+        var faltando=db.queryForList("SELECT DISTINCT s.serv_nome FROM pet_itens i JOIN servicos s ON s.serv_id=i.serv_id WHERE i.pedi_id=? AND NOT EXISTS (SELECT 1 FROM shop_servicos ss WHERE ss.shop_id=? AND ss.servico_id=i.serv_id AND ss.shopserv_ativo) ORDER BY s.serv_nome",String.class,id,req.shopId());
+        exigir(faltando.isEmpty(),"Este pet shop não atende: "+String.join(", ",faltando)+".");
+        db.update("INSERT INTO pedido_contatos(pedi_id,shop_id) VALUES (?,?) ON CONFLICT (pedi_id,shop_id) DO NOTHING",id,req.shopId());
+        var u=um("SELECT user_nome FROM usuarios WHERE user_id=?",uid());
+        Map<String,Object> r=new HashMap<>();
+        r.put("pedido",id);r.put("telefone",phone);r.put("loja",l.get("shop_nome"));r.put("cliente",u.get("user_nome"));
+        r.put("agendamento",p.get("pedi_agendamento"));r.put("observacoes",p.get("pedi_observacoes"));r.put("itens",itens(id));
+        return r;
+    }
     @Transactional(readOnly=true) public List<Map<String,Object>> servicos(){return lista("EXISTS (SELECT 1 FROM ofertas o JOIN pet_shops l ON l.shop_id=o.shop_id WHERE o.pedi_id=p.pedi_id AND l.shop_dono_id=?)",false,uid());}
     @Transactional public Map<String,Object> criar(NovoPedido req){
         exigir(req!=null && req.itens()!=null && !req.itens().isEmpty() && req.itens().size()<=100,"Selecione de 1 a 100 itens.");

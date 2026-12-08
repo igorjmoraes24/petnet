@@ -1,0 +1,136 @@
+package com.petnet.petnet.Catalogo.service;
+
+import com.petnet.petnet.Exception.RulesException;
+import com.petnet.petnet.security.SecurityUtils;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.text.Normalizer;
+import java.util.*;
+
+/**
+ * Catálogo público (para usuários logados) de pet shops.
+ * Expõe apenas dados comerciais da loja: nunca CNPJ nem o id do dono.
+ */
+@Service
+public class CatalogoService {
+
+    private static final String COM_ACENTO = "ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ";
+    private static final String SEM_ACENTO = "AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn";
+    private static final Set<String> UFS = Set.of("AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO");
+
+    private final JdbcTemplate db;
+
+    public CatalogoService(JdbcTemplate db) { this.db = db; }
+
+    /** Mesma normalização no SQL e no Java: minúsculas, sem acentos e sem espaços nas pontas. */
+    private static String sqlNormalizado(String coluna) {
+        return "lower(translate(trim(" + coluna + "),'" + COM_ACENTO + "','" + SEM_ACENTO + "'))";
+    }
+
+    static String normalizar(String s) {
+        if (s == null) return "";
+        return Normalizer.normalize(s.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+    }
+
+    private static String texto(String s, int max, String campo) {
+        String t = s == null ? "" : s.trim();
+        if (t.length() > max) throw new RulesException(campo + ": limite de " + max + " caracteres.");
+        return t;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listar(String nome, String cidade, String uf, List<Long> servicos) {
+        String filtroNome = normalizar(texto(nome, 100, "Nome"));
+        String filtroCidade = normalizar(texto(cidade, 255, "Cidade"));
+        String filtroUf = texto(uf, 2, "UF").toUpperCase(Locale.ROOT);
+        if (!filtroUf.isEmpty() && !UFS.contains(filtroUf)) throw new RulesException("UF inválida.");
+        Set<Long> filtroServicos = new LinkedHashSet<>(servicos == null ? List.of() : servicos);
+        if (filtroServicos.size() > 50 || filtroServicos.contains(null)) throw new RulesException("Filtro de serviços inválido.");
+
+        Long uid = SecurityUtils.getAuthenticatedUser().getId();
+        StringBuilder sql = new StringBuilder("""
+                SELECT s.shop_id, s.shop_nome, s.shop_endereco, s.shop_cidade, s.shop_estado, s.shop_cep, s.shop_telefone,
+                       coalesce(s.shop_avaliacao, 0) AS avaliacao,
+                       (s.shop_dono_id IS NOT DISTINCT FROM ?) AS proprio,
+                       (SELECT count(*) FROM ofertas o JOIN pedidos p ON p.pedi_id = o.pedi_id
+                         WHERE o.shop_id = s.shop_id AND o.ofer_aceita AND p.pedi_status = 'CONCLUIDO') AS concluidos,
+                       (SELECT count(*) FROM ofertas o
+                         WHERE o.shop_id = s.shop_id AND o.ofer_aceita AND o.ofer_ava_nota IS NOT NULL) AS avaliacoes
+                  FROM pet_shops s
+                 WHERE 1 = 1
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(uid);
+        if (!filtroNome.isEmpty()) {
+            sql.append(" AND ").append(sqlNormalizado("s.shop_nome")).append(" LIKE ? ESCAPE '\\'");
+            args.add("%" + filtroNome.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+        }
+        if (!filtroCidade.isEmpty()) {
+            sql.append(" AND ").append(sqlNormalizado("s.shop_cidade")).append(" = ?");
+            args.add(filtroCidade);
+        }
+        if (!filtroUf.isEmpty()) {
+            sql.append(" AND s.shop_estado = ?");
+            args.add(filtroUf);
+        }
+        if (!filtroServicos.isEmpty()) {
+            // Lógica E: a loja precisa oferecer todos os serviços marcados.
+            sql.append(" AND (SELECT count(DISTINCT ss.servico_id) FROM shop_servicos ss WHERE ss.shop_id = s.shop_id AND ss.shopserv_ativo AND ss.servico_id IN (")
+               .append(String.join(",", Collections.nCopies(filtroServicos.size(), "?")))
+               .append(")) = ?");
+            args.addAll(filtroServicos);
+            args.add(filtroServicos.size());
+        }
+        sql.append(" ORDER BY avaliacao DESC, s.shop_nome, s.shop_id");
+
+        List<Map<String, Object>> lojas = db.queryForList(sql.toString(), args.toArray());
+        Map<Long, List<Map<String, Object>>> servicosPorLoja = servicosAtivos();
+
+        List<Map<String, Object>> resultado = new ArrayList<>();
+        for (Map<String, Object> l : lojas) {
+            long id = ((Number) l.get("shop_id")).longValue();
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("id", id);
+            r.put("nome", l.get("shop_nome"));
+            r.put("endereco", l.get("shop_endereco"));
+            r.put("cidade", l.get("shop_cidade"));
+            r.put("uf", l.get("shop_estado"));
+            r.put("cep", l.get("shop_cep"));
+            r.put("telefone", l.get("shop_telefone"));
+            r.put("avaliacao", ((Number) l.get("avaliacao")).doubleValue());
+            r.put("avaliacoes", ((Number) l.get("avaliacoes")).longValue());
+            r.put("concluidos", ((Number) l.get("concluidos")).longValue());
+            r.put("proprio", Boolean.TRUE.equals(l.get("proprio")));
+            r.put("servicos", servicosPorLoja.getOrDefault(id, List.of()));
+            resultado.add(r);
+        }
+        return resultado;
+    }
+
+    private Map<Long, List<Map<String, Object>>> servicosAtivos() {
+        Map<Long, List<Map<String, Object>>> porLoja = new HashMap<>();
+        db.query("""
+                SELECT DISTINCT ss.shop_id, sv.serv_id, sv.serv_nome
+                  FROM shop_servicos ss JOIN servicos sv ON sv.serv_id = ss.servico_id
+                 WHERE ss.shopserv_ativo
+                 ORDER BY ss.shop_id, sv.serv_nome
+                """, rs -> {
+            Map<String, Object> s = new LinkedHashMap<>();
+            s.put("id", rs.getLong("serv_id"));
+            s.put("nome", rs.getString("serv_nome"));
+            porLoja.computeIfAbsent(rs.getLong("shop_id"), k -> new ArrayList<>()).add(s);
+        });
+        return porLoja;
+    }
+
+    /** Cidades que têm pet shop, sem repetir grafias que só diferem em acento ou maiúsculas. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> cidades() {
+        String chave = sqlNormalizado("shop_cidade");
+        return db.queryForList("SELECT min(trim(shop_cidade)) AS cidade, shop_estado AS uf FROM pet_shops "
+                + "WHERE shop_cidade IS NOT NULL AND trim(shop_cidade) <> '' "
+                + "GROUP BY " + chave + ", shop_estado ORDER BY " + chave + ", shop_estado");
+    }
+}

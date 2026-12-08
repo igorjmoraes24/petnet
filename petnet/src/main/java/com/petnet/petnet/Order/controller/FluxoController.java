@@ -13,7 +13,8 @@ public class FluxoController {
     @GetMapping("/disponiveis") public List<Map<String,Object>> disponiveis(){return fluxo.disponiveis();}
     @GetMapping("/servicos") public List<Map<String,Object>> servicos(){return fluxo.servicos();}
     @PostMapping("/pedidos") @ResponseStatus(HttpStatus.CREATED) public Map<String,Object> criar(@RequestBody FluxoService.NovoPedido r){return fluxo.criar(r);}
-    @PostMapping("/pedidos/{id}/ofertas") public Map<String,Object> propor(@PathVariable Long id,@RequestBody FluxoService.NovaOferta r){return fluxo.propor(id,r);}
+    @PostMapping("/pedidos/{id}/contatos") public Map<String,Object> contatar(@PathVariable Long id,@RequestBody FluxoService.NovoContato r){return fluxo.contatar(id,r);}
+    @PostMapping("/pedidos/{id}/ofertas")public Map<String,Object> propor(@PathVariable Long id,@RequestBody FluxoService.NovaOferta r){return fluxo.propor(id,r);}
     @PostMapping("/pedidos/{id}/ofertas/{oferta}/aceitar") @ResponseStatus(HttpStatus.NO_CONTENT) public void aceitar(@PathVariable Long id,@PathVariable Long oferta){fluxo.decidir(id,oferta,true);}
     @PostMapping("/pedidos/{id}/ofertas/{oferta}/recusar") @ResponseStatus(HttpStatus.NO_CONTENT) public void recusar(@PathVariable Long id,@PathVariable Long oferta){fluxo.decidir(id,oferta,false);}
     @PostMapping("/pedidos/{id}/cancelar") @ResponseStatus(HttpStatus.NO_CONTENT) public void cancelar(@PathVariable Long id){fluxo.cancelar(id);}
