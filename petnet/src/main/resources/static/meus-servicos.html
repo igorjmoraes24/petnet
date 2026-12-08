@@ -5,18 +5,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Meus serviços</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="meusservicos">
     <header class="topo" id="topo"></header>
     <main>
-        <h1>Meus <em>serviços</em></h1>
-        <p class="sub">Acompanhe as propostas que aguardam confirmação do cliente e conclua individualmente cada serviço
-            depois que o cliente confirmar.</p>
+        <h1>Meus serviços</h1>
+        <p class="sub">Acompanhe as propostas enviadas e conclua os serviços dos pedidos que o cliente aceitou.</p>
         <div class="barra-filtros" id="barra"></div>
-        <section id="lista"></section>
+        <section id="lista" aria-label="Serviços por pet shop"></section>
     </main>
     <script src="script.js"></script>
 </body>

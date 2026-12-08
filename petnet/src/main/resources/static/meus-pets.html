@@ -5,21 +5,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Meus pets</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="meuspets">
     <header class="topo" id="topo"></header>
     <main>
-        <div class="topo-pagina-pets">
+        <div class="cabecalho-pagina">
             <div>
-                <h1>Meus <em>pets</em></h1>
-                <p class="sub">Veja os pets cadastrados na sua conta e mantenha as informações deles atualizadas.</p>
+                <h1>Meus pets</h1>
+                <p class="sub">Mantenha os dados dos seus companheiros atualizados para os pedidos.</p>
             </div>
-            <a class="btn btn-ouro" href="cadastrar-pet.html">Cadastrar novo pet</a>
+            <a class="btn btn-ouro" href="cadastrar-pet.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adicionar pet</a>
         </div>
-        <section id="lista-pets" class="lista-pets" aria-live="polite"></section>
+        <section id="lista-pets" class="lista-pets" aria-label="Pets cadastrados" aria-live="polite"></section>
     </main>
     <script src="script.js"></script>
 </body>

@@ -5,17 +5,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Meus pedidos</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="meus">
     <header class="topo" id="topo"></header>
     <main>
-        <h1>Meus <em>pedidos</em></h1>
-        <p class="sub">Abra os detalhes de cada pedido para conferir as propostas, confirmar o pet shop escolhido e
-            avaliar o atendimento depois da conclusão.</p>
-        <section id="lista"></section>
+        <div class="cabecalho-pagina">
+            <div>
+                <h1>Meus pedidos</h1>
+                <p class="sub">Abra um pedido para ver as propostas, aceitar a que preferir e avaliar o atendimento.</p>
+            </div>
+            <a class="btn btn-ouro" href="pedido.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo pedido</a>
+        </div>
+        <section id="lista" aria-label="Pedidos"></section>
     </main>
     <script src="script.js"></script>
 </body>

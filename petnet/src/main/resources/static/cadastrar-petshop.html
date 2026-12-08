@@ -5,14 +5,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Cadastrar pet shop</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="petshop">
     <header class="topo" id="topo"></header>
     <main class="pagina-cadastro-petshop">
-        <h1>Cadastrar <em>pet shop</em></h1>
+        <a class="voltar" href="meus-petshops.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Meus pet shops</a>
+        <h1>Cadastrar pet shop</h1>
         <p class="sub">Cadastre um novo estabelecimento para receber propostas de atendimento aos pedidos dos clientes.
         </p>
         <div class="cadastro-petshop-coluna">
@@ -22,8 +25,8 @@
                 <label for="ps-cnpj">CNPJ</label>
                 <input type="text" id="ps-cnpj" inputmode="text" autocapitalize="characters" placeholder="00.000.000/0000-00" maxlength="18"
                     required>
-                <label>Tipos de serviço oferecidos</label>
-                <div class="opcoes" id="tipos"></div>
+                <label id="rotulo-tipos">Serviços oferecidos</label>
+                <div class="opcoes" id="tipos" role="group" aria-labelledby="rotulo-tipos"></div>
                 <label for="ps-tel">Telefone / WhatsApp</label>
                 <input type="text" id="ps-tel" inputmode="tel" placeholder="(11) 91234-5678" required>
                 <h2 class="titulo-secao-petshop">Endereço do estabelecimento</h2>
@@ -60,9 +63,7 @@
                 </div>
                 <button class="btn btn-ouro" type="submit">Cadastrar pet shop</button>
                 <p class="msg" id="mensagem" role="status"></p>
-                <p class="dica">Para abrir, alterar ou excluir estabelecimentos que você já cadastrou, acesse <a
-                        href="meus-petshops.html"><u>Meus petshops</u></a> no menu do perfil.</p>
-            </form>
+                </form>
         </div>
     </main>
     <script src="script.js"></script>

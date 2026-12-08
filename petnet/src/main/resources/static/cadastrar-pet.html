@@ -5,16 +5,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Cadastrar pet</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="pet">
     <header class="topo" id="topo"></header>
     <main>
-        <h1>Cadastrar <em>pet</em></h1>
-        <p class="sub">Adicione um companheiro à sua conta para incluí-lo nos pedidos e organizar os cuidados dele.</p>
+        <a class="voltar" href="meus-pets.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Meus pets</a>
+        <h1>Adicionar pet</h1>
+        <p class="sub">Os dados do pet vão junto em cada pedido, para o pet shop saber quem vai atender.</p>
         <form id="form-pet" class="card pagina-cadastro-pet">
+            <div class="foto-campo">
+                <span class="pet-avatar g" id="pet-foto-previa" aria-hidden="true"></span>
+                <div>
+                    <p class="foto-rotulo" id="rotulo-pet-foto">Foto do pet <span>(opcional)</span></p>
+                    <div class="acoes-foto">
+                        <input type="file" id="pet-foto" class="sr-only foto-input" accept="image/jpeg,image/png,image/webp" aria-describedby="dica-pet-foto">
+                        <label class="btn btn-borda btn-pequeno" for="pet-foto" id="pet-foto-rotulo">Escolher foto</label>
+                        <button type="button" class="btn btn-perigo btn-pequeno" id="pet-foto-remover" hidden>Remover foto</button>
+                    </div>
+                    <p class="dica" id="dica-pet-foto">JPG, PNG ou WebP, até 5 MB. A foto é recortada em quadrado.</p>
+                </div>
+            </div>
             <label for="pet-nome">Nome</label>
             <input type="text" id="pet-nome" required>
             <label for="pet-peso">Peso (kg)</label>
@@ -40,7 +55,7 @@
             <textarea id="pet-medico" rows="3" placeholder="Alergias, remédios, vacinas, cirurgias..."></textarea>
             <button class="btn btn-ouro" type="submit">Salvar pet</button>
             <p class="msg" id="mensagem" role="status" aria-live="polite"></p>
-            <p class="dica">Já cadastrou seus companheiros? Consulte a lista em <a href="meus-pets.html"><u>Meus pets</u></a>.</p>
+            
         </form>
     </main>
     <script src="script.js"></script>

@@ -4,42 +4,50 @@
  <meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <title>PetNet - Entrar</title>
- <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+ <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+ <link rel="icon" href="img/mascote-cabeca.png">
+ <meta name="theme-color" content="#0A0F2D">
  <link rel="stylesheet" href="style.css">
 </head>
 <body data-pagina="login">
  <div class="login">
-  <section class="login-lado">
-   <div class="mascote"><img src="petnet/target/classes/static/img/logo-texto.jpeg" alt="Mascote da PetNet: cachorro astronauta"></div>
-   <h1>Todos os cuidados, <em>em uma só órbita.</em></h1>
-   <p class="sub">Monte um pedido para os seus pets e receba propostas dos pet shops pelo WhatsApp.</p>
+  <section class="login-lado" aria-labelledby="login-slogan">
+   <img class="login-logo" src="img/logo-completo.png" alt="PetNet" width="720" height="540">
+   <h1 id="login-slogan">Todos os cuidados, <em>em uma só órbita.</em></h1>
+   <p class="sub">Monte um pedido para os seus pets e receba propostas dos pet shops da sua região.</p>
    <ul class="destaques">
-    <li>Um pedido com vários pets e serviços</li>
-    <li>Propostas de pet shops da sua região</li>
-    <li>Você confirma e avalia no final</li>
+    <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Um pedido com vários pets e serviços</li>
+    <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Catálogo de pet shops com contato pelo WhatsApp</li>
+    <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Você escolhe a proposta e avalia no final</li>
    </ul>
   </section>
 
-  <section class="card login-card">
+  <div class="login-area">
+  <section class="card login-card" aria-labelledby="login-titulo">
+   <img class="login-marca-movel" src="img/logo-completo.png" alt="PetNet" width="720" height="540">
    <div class="login-topo">
     <h2 id="login-titulo">Bem-vindo de volta</h2>
     <p id="login-sub">Entre para acompanhar seus pedidos.</p>
    </div>
 
-   <div class="abas" role="tablist">
+   <div class="abas" role="tablist" aria-label="Entrar ou criar conta">
     <span class="abas-indicador" aria-hidden="true"></span>
-    <button id="aba-entrar" class="ativa" type="button" role="tab" aria-selected="true">Entrar</button>
-    <button id="aba-criar" type="button" role="tab" aria-selected="false">Criar conta</button>
+    <button id="aba-entrar" class="ativa" type="button" role="tab" aria-selected="true" aria-controls="form-login">Entrar</button>
+    <button id="aba-criar" type="button" role="tab" aria-selected="false" aria-controls="form-criar">Criar conta</button>
    </div>
 
    <div class="forms" id="forms">
     <form id="form-login">
      <label for="usuario">Nome completo, e-mail ou CPF</label>
-     <input type="text" id="usuario" autocomplete="username" required>
+     <div class="campo">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
+      <input type="text" id="usuario" autocomplete="username" required>
+     </div>
      <label for="senha">Senha</label>
-     <div class="campo-senha">
+     <div class="campo campo-senha">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
       <input type="password" id="senha" autocomplete="current-password" required>
-      <button class="ver-senha" type="button" aria-label="Mostrar senha">Mostrar</button>
+      <button class="ver-senha" type="button" aria-label="Mostrar senha" aria-pressed="false"></button>
      </div>
      <button class="btn btn-ouro" type="submit">Entrar</button>
     </form>
@@ -59,7 +67,7 @@
      </div>
      <label for="c-email">E-mail</label>
      <input type="email" id="c-email" autocomplete="email" required>
-     <h3 class="titulo-endereco-cadastro">Endereço do cliente</h3>
+     <h3 class="titulo-endereco-cadastro">Seu endereço</h3>
      <p class="dica endereco-ajuda">Usaremos sua cidade e estado para mostrar pet shops que atendem sua região.</p>
      <div class="duas-colunas">
       <div>
@@ -92,9 +100,9 @@
       </div>
      </div>
      <label for="c-senha">Senha (mínimo 6 caracteres)</label>
-     <div class="campo-senha">
+     <div class="campo campo-senha">
       <input type="password" id="c-senha" autocomplete="new-password" minlength="6" required>
-      <button class="ver-senha" type="button" aria-label="Mostrar senha">Mostrar</button>
+      <button class="ver-senha" type="button" aria-label="Mostrar senha" aria-pressed="false"></button>
      </div>
      <button class="btn btn-ouro" type="submit">Criar conta</button>
     </form>
@@ -102,6 +110,7 @@
 
    <p class="msg" id="mensagem" role="status"></p>
   </section>
+  </div>
  </div>
  <script src="script.js"></script>
 </body>

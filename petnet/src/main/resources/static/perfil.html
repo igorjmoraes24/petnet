@@ -5,16 +5,42 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Meu perfil</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="perfil">
     <header class="topo" id="topo"></header>
     <main class="pagina-perfil">
-        <h1>Meu <em>perfil</em></h1>
-        <p class="sub">Mantenha seus dados atualizados. Seu nome, WhatsApp e endereço serão usados para organizar seus pedidos e encontrar pet shops da sua região.</p>
+        <h1>Meu perfil</h1>
+        <p class="sub">Seu nome, WhatsApp e endereço aparecem para o pet shop que atender seus pedidos.</p>
+        <div class="perfil-layout">
+            <aside class="perfil-lado">
+                <div class="card perfil-cartao">
+                    <span class="avatar-grande" id="perfil-avatar" aria-hidden="true"></span>
+                    <div><h2 id="perfil-nome-cartao"></h2><p id="perfil-email-cartao"></p>
+                        <div class="acoes-foto">
+                            <input type="file" id="perfil-foto" class="sr-only foto-input" accept="image/jpeg,image/png,image/webp">
+                            <label class="btn btn-borda btn-pequeno" for="perfil-foto" id="perfil-foto-rotulo">Adicionar foto</label>
+                            <button type="button" class="btn btn-perigo btn-pequeno" id="perfil-foto-remover" hidden>Remover</button>
+                        </div>
+                    </div>
+                </div>
+                <p class="msg" id="perfil-foto-msg" role="status" aria-live="polite"></p>
+                <nav class="card menu-lista" aria-labelledby="titulo-area-loja">
+                    <h2 id="titulo-area-loja">Área do pet shop</h2>
+                    <a class="menu-linha" href="pedidos-recebidos.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></svg><span>Pedidos recebidos</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+                    <a class="menu-linha" href="meus-servicos.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 2 2 4-4"/><path d="M13 7h7"/><path d="m4 16 2 2 4-4"/><path d="M13 16h7"/></svg><span>Meus serviços</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+                    <a class="menu-linha" href="meus-petshops.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10"/><path d="M2.5 10 5 4h14l2.5 6z"/><path d="M9.5 20v-5h5v5"/></svg><span>Meus pet shops</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+                    <hr>
+                    <a class="menu-linha" href="contato.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.4 7.6L3.5 21l1.4-4.9A8.5 8.5 0 1 1 21 12z"/><path d="M9.8 9.6a2.3 2.3 0 0 1 4.4.9c0 1.5-2.2 2-2.2 3.2"/><path d="M12 16.6h.01"/></svg><span>Ajuda e contato</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+                    <button class="menu-linha sair" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="m10 17-5-5 5-5"/><path d="M5 12h11"/></svg><span>Sair da conta</span></button>
+                </nav>
+            </aside>
         <form id="form-perfil" class="card perfil-form">
+            <h2>Meus dados</h2>
             <div class="perfil-grade">
                 <div>
                     <label for="perfil-nome">Nome completo</label>
@@ -34,7 +60,7 @@
                     <input type="email" id="perfil-email" autocomplete="email" required>
                 </div>
             </div>
-            <h2 class="titulo-secao-perfil">Endereço do cliente</h2>
+            <h2 class="titulo-secao-perfil">Seu endereço</h2>
             <p class="dica endereco-ajuda">Os pedidos serão encaminhados somente a pet shops cadastrados na mesma cidade e estado. Seu endereço completo não será exibido publicamente.</p>
             <div class="perfil-grade endereco-grade">
                 <div>
@@ -78,6 +104,7 @@
             <p class="dica" id="resumo-perfil" aria-live="polite">Seus dados estão atualizados. Altere alguma informação
                 para habilitar o salvamento.</p>
         </form>
+        </div>
     </main>
     <script src="script.js"></script>
 </body>

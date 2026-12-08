@@ -4,52 +4,51 @@
  <meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <title>PetNet - Contato</title>
- <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+ <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+ <link rel="icon" href="img/mascote-cabeca.png">
+ <meta name="theme-color" content="#0A0F2D">
  <link rel="stylesheet" href="style.css">
 </head>
 <body data-pagina="contato">
  <header class="topo" id="topo"></header>
- <main>
-  <h1>Fale com a <em>gente</em></h1>
-  <p class="sub">Dúvidas, sugestões ou algum problema com um pedido? Registre sua mensagem pelo formulário.</p>
-
-  <p class="card dica">As mensagens ficam registradas no servidor; não há envio automático de e-mail.</p>
-
-  <section class="contato-grade">
-   <div>
-    <h2 class="secao-titulo" style="margin-top:36px">Envie uma mensagem</h2>
-    <div id="contato-sucesso"></div>
-    <form id="form-contato" class="card">
-     <div class="duas-colunas">
-      <div><label for="ct-nome">Seu nome</label><input type="text" id="ct-nome" required></div>
-      <div><label for="ct-email">E-mail</label><input type="email" id="ct-email" required></div>
-     </div>
-     <label id="rotulo-assunto">Assunto</label>
-     <div class="pills" role="radiogroup" aria-labelledby="rotulo-assunto">
-      <label class="pill"><input type="radio" name="assunto" value="Dúvida" checked><span>Dúvida</span></label>
-      <label class="pill"><input type="radio" name="assunto" value="Sugestão"><span>Sugestão</span></label>
-      <label class="pill"><input type="radio" name="assunto" value="Problema"><span>Problema</span></label>
-      <label class="pill"><input type="radio" name="assunto" value="Outro"><span>Outro</span></label>
-     </div>
-     <label for="ct-mensagem">Mensagem</label>
-     <textarea id="ct-mensagem" rows="5" maxlength="600" placeholder="Conte como podemos ajudar" required></textarea>
-     <button class="btn btn-ouro" type="submit">Registrar mensagem</button>
-     <p class="msg" id="mensagem" role="status"></p>
-    </form>
-   </div>
-
-   <div class="faq" id="perguntas-frequentes">
-    <h2 class="secao-titulo" style="margin-top:36px">Perguntas frequentes</h2>
-    <div class="card">
-     <details><summary>Como faço um pedido?</summary><p>Cadastre seus pets, abra Novo pedido, escolha os pets e os serviços de cada um e envie. Os pet shops podem registrar uma proposta e entrar em contato pelo WhatsApp.</p></details>
-     <details><summary>Posso escolher o pet shop?</summary><p>Sim. No Catálogo, filtre por nome, cidade ou serviços e clique em Chamar no WhatsApp. Escolha um dos seus pedidos abertos (ou crie um) e a mensagem com os dados do pedido abre no WhatsApp da loja. A loja envia a proposta pela PetNet e você aceita em Meus pedidos.</p></details>
-     <details><summary>Quanto custa usar a PetNet?</summary><p>É gratuito para tutores. Os valores dos serviços são combinados direto com o pet shop.</p></details>
-     <details><summary>Posso cancelar um pedido?</summary><p>Sim, enquanto nenhuma proposta tiver sido confirmada. Depois da confirmação, o cancelamento não fica mais disponível.</p></details>
-     <details><summary>Como avalio um pet shop?</summary><p>Quando o pet shop marcar todos os serviços como concluídos, a avaliação aparece no seu pedido, em Meus pedidos.</p></details>
+<main>
+ <h1>Ajuda e contato</h1>
+ <p class="sub">Dúvidas, sugestões ou algum problema com um pedido? Veja as perguntas frequentes ou mande uma mensagem.</p>
+ <section class="contato-grade">
+  <div>
+   <h2>Envie uma mensagem</h2>
+   <div id="contato-sucesso"></div>
+   <form id="form-contato" class="card">
+    <div class="duas-colunas">
+     <div><label for="ct-nome">Seu nome</label><input type="text" id="ct-nome" autocomplete="name" required></div>
+     <div><label for="ct-email">E-mail</label><input type="email" id="ct-email" autocomplete="email" required></div>
     </div>
-   </div>
-  </section>
- </main>
+    <label id="rotulo-assunto">Assunto</label>
+    <div class="pills" role="radiogroup" aria-labelledby="rotulo-assunto">
+     <label class="pill"><input type="radio" name="assunto" value="Dúvida" checked><span>Dúvida</span></label>
+     <label class="pill"><input type="radio" name="assunto" value="Sugestão"><span>Sugestão</span></label>
+     <label class="pill"><input type="radio" name="assunto" value="Problema"><span>Problema</span></label>
+     <label class="pill"><input type="radio" name="assunto" value="Outro"><span>Outro</span></label>
+    </div>
+    <label for="ct-mensagem">Mensagem</label>
+    <textarea id="ct-mensagem" rows="5" maxlength="600" placeholder="Conte como podemos ajudar" required></textarea>
+    <button class="btn btn-ouro" type="submit">Enviar mensagem</button>
+    <p class="msg" id="mensagem" role="status"></p>
+    <p class="dica" id="contato-aviso">Sua mensagem fica registrada para a equipe da PetNet. Não enviamos resposta automática por e-mail.</p>
+   </form>
+  </div>
+     <div class="faq" id="perguntas-frequentes">
+      <h2>Perguntas frequentes</h2>
+      <div class="card">
+       <details><summary>Como faço um pedido?</summary><p>Cadastre seus pets, abra Novo pedido, escolha os pets e os serviços de cada um e envie. Os pet shops podem registrar uma proposta e entrar em contato pelo WhatsApp.</p></details>
+       <details><summary>Posso escolher o pet shop?</summary><p>Sim. No Catálogo, filtre por nome, cidade ou serviços e clique em Chamar no WhatsApp. Escolha um dos seus pedidos abertos (ou crie um) e a mensagem com os dados do pedido abre no WhatsApp da loja. A loja envia a proposta pela PetNet e você aceita em Meus pedidos.</p></details>
+       <details><summary>Quanto custa usar a PetNet?</summary><p>É gratuito para tutores. Os valores dos serviços são combinados direto com o pet shop.</p></details>
+       <details><summary>Posso cancelar um pedido?</summary><p>Sim, enquanto nenhuma proposta tiver sido confirmada. Depois da confirmação, o cancelamento não fica mais disponível.</p></details>
+       <details><summary>Como avalio um pet shop?</summary><p>Quando o pet shop marcar todos os serviços como concluídos, a avaliação aparece no seu pedido, em Meus pedidos.</p></details>
+      </div>
+     </div>
+ </section>
+</main>
  <script src="script.js"></script>
 </body>
 </html>

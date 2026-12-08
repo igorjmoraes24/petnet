@@ -5,21 +5,26 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Catálogo de pet shops</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="catalogo">
     <header class="topo" id="topo"></header>
     <main>
-        <h1>Catálogo de <em>pet shops</em></h1>
-        <p class="sub">Encontre pet shops pelo nome, pela cidade ou pelos serviços. Chame a loja no WhatsApp com um dos seus pedidos abertos; ela envia a proposta pela PetNet.</p>
+        <h1>Catálogo de pet shops</h1>
+        <p class="sub">Filtre por nome, cidade ou serviço e chame a loja no WhatsApp com um dos seus pedidos. A proposta chega pela PetNet.</p>
         <p class="msg" id="aviso" role="status"></p>
         <div class="catalogo">
             <aside class="card filtros">
                 <form id="form-filtros" role="search" aria-label="Filtrar pet shops">
                     <label class="filtro-rotulo" for="f-nome">Nome</label>
-                    <input type="search" id="f-nome" maxlength="100" placeholder="Buscar pelo nome" autocomplete="off">
+                    <div class="campo">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <input type="search" id="f-nome" maxlength="100" placeholder="Nome do pet shop" autocomplete="off">
+                    </div>
                     <label class="filtro-rotulo" for="f-cidade">Cidade</label>
                     <select id="f-cidade">
                         <option value="">Todas as cidades</option>

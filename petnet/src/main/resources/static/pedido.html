@@ -5,33 +5,46 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Novo pedido</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="pedido">
     <header class="topo" id="topo"></header>
     <main>
-        <h1>Novo <em>pedido</em></h1>
-        <p class="sub">Escolha os pets e os serviços de cada um. O pedido ficará disponível para receber propostas dos pet shops.</p>
-        <p class="sub" id="sem-pets" hidden>Você ainda não tem pets. <a href="cadastrar-pet.html"><u>Cadastre um
-                    pet</u></a> para fazer um pedido.</p>
+        <h1>Novo pedido</h1>
+        <p class="sub">Escolha os pets e os serviços de cada um. O pedido fica aberto para receber propostas dos pet shops.</p>
+        <div class="card estado-vazio" id="sem-pets" hidden>
+            <span class="estado-vazio-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><circle cx="5.5" cy="10.5" r="1.8"/><circle cx="9.3" cy="6" r="1.8"/><circle cx="14.7" cy="6" r="1.8"/><circle cx="18.5" cy="10.5" r="1.8"/><path d="M12 12.2c-2.9 0-5.8 3.4-5.8 6 0 1.7 1.3 2.6 2.8 2.6 1.2 0 1.9-.6 3-.6s1.8.6 3 .6c1.5 0 2.8-.9 2.8-2.6 0-2.6-2.9-6-5.8-6z"/></svg></span>
+            <h2>Cadastre um pet primeiro</h2>
+            <p class="sub">O pedido é montado a partir dos seus pets.</p>
+            <a class="btn btn-ouro" href="cadastrar-pet.html">Adicionar pet</a>
+        </div>
         <div id="sucesso"></div>
         <form id="form-pedido">
-            <h2 style="margin-top:0">1. Pets e serviços</h2>
-            <div id="blocos"></div>
-            <h2>2. Quando deseja atendimento</h2>
-            <div class="card">
-                <p class="dica contato-perfil" id="resumo-contato"></p>
-                <div class="linha">
-                    <div><label for="data">Data desejada</label><input type="date" id="data" required></div>
-                    <div><label for="hora">Horário</label><input type="time" id="hora" required></div>
+            <section class="etapa" aria-labelledby="etapa-1">
+                <h2 class="etapa-titulo" id="etapa-1"><span class="etapa-num" aria-hidden="true">1</span>Pets e serviços</h2>
+                <div id="blocos"></div>
+            </section>
+            <section class="etapa" aria-labelledby="etapa-2">
+                <h2 class="etapa-titulo" id="etapa-2"><span class="etapa-num" aria-hidden="true">2</span>Quando e detalhes</h2>
+                <div class="card formulario-largo">
+                    <p class="dica contato-perfil" id="resumo-contato"></p>
+                    <div class="linha">
+                        <div><label for="data">Data desejada</label><input type="date" id="data" required></div>
+                        <div><label for="hora">Horário</label><input type="time" id="hora" required></div>
+                    </div>
+                    <label for="obs">Observações (opcional)</label>
+                    <textarea id="obs" rows="3" maxlength="200" placeholder="Ex.: ele tem medo de secador, prefere tosa na tesoura"></textarea>
+                    <div class="envio-pedido">
+                        <button class="btn btn-ouro" type="submit">Enviar pedido</button>
+                        <p class="dica">Você escolhe a proposta depois, em Meus pedidos.</p>
+                    </div>
+                    <p class="msg" id="mensagem" role="status"></p>
                 </div>
-                <label for="obs">Observações (opcional)</label>
-                <textarea id="obs" rows="3" maxlength="200"></textarea>
-                <button class="btn btn-ouro" type="submit">Enviar pedido para os pet shops</button>
-                <p class="msg" id="mensagem" role="status"></p>
-            </div>
+            </section>
         </form>
     </main>
     <script src="script.js"></script>

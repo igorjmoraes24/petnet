@@ -5,68 +5,61 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PetNet - Início</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="img/mascote-cabeca.png">
+    <meta name="theme-color" content="#0A0F2D">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body data-pagina="home">
     <header class="topo" id="topo"></header>
     <main>
-        <section class="hero">
-            <div>
-                <p class="eyebrow" id="saudacao">Olá</p>
-                <h1>Todos os cuidados, <em>em uma só órbita.</em></h1>
-                <p class="sub">Monte um pedido com tudo o que seus pets precisam. Os pet shops que atendem o pedido
-                    inteiro enviam propostas e você escolhe quem atende.</p>
-                <a class="btn btn-ouro" href="pedido.html">Fazer um pedido</a>
-                <a class="btn btn-borda" href="cadastrar-pet.html">Cadastrar meu pet</a>
+        <section class="home-hero" aria-labelledby="saudacao">
+            <div class="home-hero-texto">
+                <h1 class="home-saudacao" id="saudacao">Olá!</h1>
+                <p class="sub">O que seus pets precisam hoje?</p>
+                <a class="acao-principal" href="pedido.html">
+                    <span class="acao-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 3h6v3H9z"/><path d="M12 10v6M9 13h6"/></svg></span>
+                    <span><strong>Fazer um pedido</strong><small>Vários pets e serviços de uma vez</small></span>
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
             </div>
-            <div class="mascote"><img src="img/mascote.png" alt="Mascote da PetNet"></div>
+            <img class="home-mascote" src="img/mascote-lua.png" alt="" width="720" height="541">
         </section>
 
-        <h2 class="secao-titulo">Como funciona</h2>
-        <section class="passos4">
-            <div class="card passo"><span class="num">1</span>
-                <h3>Cadastre seus pets</h3>
-                <p>Nome, peso, raça e informações médicas ficam salvos.</p>
-            </div>
-            <div class="card passo"><span class="num">2</span>
-                <h3>Monte o pedido</h3>
-                <p>Escolha os pets e os serviços de cada um.</p>
-            </div>
-            <div class="card passo"><span class="num">3</span>
-                <h3>Receba propostas</h3>
-                <p>Os pet shops enviam propostas, ou você chama uma loja pelo catálogo no WhatsApp.</p>
-            </div>
-            <div class="card passo"><span class="num">4</span>
-                <h3>Confirme e avalie</h3>
-                <p>Escolha quem vai atender e avalie no final.</p>
-            </div>
-        </section>
+        <nav class="atalhos" aria-label="Atalhos">
+            <a class="atalho" href="meus-pets.html">
+                <span class="atalho-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="10.5" r="1.8"/><circle cx="9.3" cy="6" r="1.8"/><circle cx="14.7" cy="6" r="1.8"/><circle cx="18.5" cy="10.5" r="1.8"/><path d="M12 12.2c-2.9 0-5.8 3.4-5.8 6 0 1.7 1.3 2.6 2.8 2.6 1.2 0 1.9-.6 3-.6s1.8.6 3 .6c1.5 0 2.8-.9 2.8-2.6 0-2.6-2.9-6-5.8-6z"/></svg></span>
+                <strong>Meus pets <span class="num-badge" id="home-pets" hidden></span></strong>
+                <small>Dados, peso e cuidados de cada um</small>
+            </a>
+            <a class="atalho" href="meus-pedidos.html">
+                <span class="atalho-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h4"/></svg></span>
+                <strong>Meus pedidos</strong>
+                <small id="home-pedidos-texto">Propostas e andamento dos pedidos</small>
+                <span class="selo laranja" id="home-pedidos" hidden></span>
+            </a>
+            <a class="atalho" href="catalogo.html">
+                <span class="atalho-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 4.6 4h14.8L21 9.5"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12.2V20h14v-7.8"/><path d="M10 20v-5h4v5"/></svg></span>
+                <strong>Catálogo</strong>
+                <small>Escolha um pet shop e chame no WhatsApp</small>
+            </a>
+            <a class="atalho" href="pedidos-recebidos.html">
+                <span class="atalho-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></svg></span>
+                <strong>Pedidos recebidos <span class="num-badge" id="home-recebidos" hidden></span></strong>
+                <small>Para quem tem pet shop: envie propostas</small>
+            </a>
+        </nav>
 
-        <h2 class="secao-titulo">Seu espaço</h2>
-        <section class="areas">
-            <div class="card area">
-                <h3>Para tutores</h3>
-                <p>Peça serviços para os seus pets.</p>
-                <div class="area-links">
-                    <a href="pedido.html">Fazer um pedido</a>
-                    <a href="catalogo.html">Catálogo de pet shops</a>
-                    <a href="meus-pets.html">Meus pets <span class="num-badge" id="home-pets" hidden></span></a>
-                    <a href="meus-pedidos.html">Meus pedidos <span class="num-badge" id="home-pedidos"
-                            hidden></span></a>
-                </div>
-            </div>
-            <div class="card area">
-                <h3>Para pet shops</h3>
-                <p>Receba pedidos e envie propostas aos clientes.</p>
-                <div class="area-links">
-                    <a href="cadastrar-petshop.html">Cadastrar pet shop</a>
-                    <a href="pedidos-recebidos.html">Pedidos recebidos <span class="num-badge" id="home-recebidos"
-                            hidden></span></a>
-                    <a href="meus-servicos.html">Meus serviços</a>
-                </div>
-            </div>
+        <section class="como-funciona" aria-labelledby="titulo-como">
+            <h2 id="titulo-como">Como funciona</h2>
+            <p class="sub">Do pedido à avaliação, tudo em um só lugar.</p>
+            <ol class="passos">
+                <li><h3>Cadastre seus pets</h3><p>Nome, peso, raça e informações médicas ficam salvos.</p></li>
+                <li><h3>Monte o pedido</h3><p>Escolha os pets e os serviços de cada um.</p></li>
+                <li><h3>Receba propostas</h3><p>Pet shops da sua região propõem, ou você chama uma loja pelo catálogo.</p></li>
+                <li><h3>Confirme e avalie</h3><p>Escolha quem vai atender e avalie no final.</p></li>
+            </ol>
         </section>
     </main>
     <script src="script.js"></script>
