@@ -47,4 +47,9 @@ public class UserController {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
+    public record Perfil(String perfil) {}
+
+    /** Troca o modo preferido do app: {"perfil": "TUTOR" | "PET_SHOP"}. */
+    @PutMapping("/me/perfil")
+    public User mudarPerfil(@RequestBody Perfil p) { return userService.mudarPerfil(p == null ? null : p.perfil()); }
 }

@@ -48,9 +48,29 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/servicos", "/api/servicos/**").denyAll()
                         .requestMatchers(HttpMethod.PUT, "/api/servicos/**").denyAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/servicos/**").denyAll()
+                        // Ações do lado do pet shop: exigem o papel de lojista (ter um pet shop cadastrado).
+                        // Cada ação continua conferindo se a loja e o pedido são mesmo da conta.
+                        .requestMatchers(HttpMethod.GET, "/api/fluxo/disponiveis", "/api/fluxo/servicos").hasRole("LOJISTA")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/fluxo/pedidos/*/ofertas",
+                                "/api/fluxo/pedidos/*/ofertas/*/contraproposta/aceitar",
+                                "/api/fluxo/pedidos/*/ofertas/*/contraproposta/recusar",
+                                "/api/fluxo/pedidos/*/concluir",
+                                "/api/fluxo/pedidos/*/itens/*/concluir",
+                                "/api/fluxo/lojas/*/concluir",
+                                "/api/fluxo/pedidos/*/avaliacao/resposta",
+                                "/api/fluxo/pedidos/*/avaliar-tutor",
+                                "/api/fluxo/pedidos/*/fotos").hasRole("LOJISTA")
+                        .requestMatchers(HttpMethod.DELETE, "/api/fluxo/pedidos/*/fotos/*").hasRole("LOJISTA")
                         .anyRequest().authenticated()
                 )
-                .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex)->res.setStatus(401)))
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((req,res,ex)->res.setStatus(401))
+                        .accessDeniedHandler((req, res, ex) -> {
+                            res.setStatus(403);
+                            res.setContentType("application/problem+json;charset=UTF-8");
+                            res.getWriter().write("{\"status\":403,\"title\":\"Access forbidden\",\"detail\":\"Esta ação é do pet shop. Cadastre um pet shop para usar.\"}");
+                        }))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

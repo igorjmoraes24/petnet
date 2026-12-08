@@ -37,11 +37,29 @@ public class User implements UserDetails {
     @Column(name = "user_datacri", nullable = false)
     private Date datacri;
 
+    /** Modo preferido no app: TUTOR ou PET_SHOP. Escolhido no cadastro e trocado pelo menu da conta. */
+    @Column(name = "user_perfil", nullable = false, length = 10)
+    private String perfil = "TUTOR";
+
+    /** Dono de pelo menos um pet shop. Calculado a cada requisição (não fica gravado). */
+    @Transient
+    private boolean lojista;
+
     public User() {}
 
+    public String getPerfil() { return perfil; }
+    public void setPerfil(String perfil) { this.perfil = perfil; }
+    @JsonIgnore public boolean isLojista() { return lojista; }
+    @JsonIgnore public void setLojista(boolean lojista) { this.lojista = lojista; }
+
+    /** Papéis da conta, para o front decidir o que mostrar: todos são TUTOR; quem tem pet shop também é LOJISTA. */
+    @JsonProperty(value = "papeis", access = JsonProperty.Access.READ_ONLY)
+    public List<String> getPapeis() { return lojista ? List.of("TUTOR", "LOJISTA") : List.of("TUTOR"); }
+
     @Override
+    @JsonIgnore
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_USER"));
+        return getPapeis().stream().map(p -> new SimpleGrantedAuthority("ROLE_" + p)).toList();
     }
 
     @Override

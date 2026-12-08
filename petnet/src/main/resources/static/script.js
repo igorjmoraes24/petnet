@@ -8,7 +8,7 @@ const PETNET_CONFIG = {
   autenticacao: "bearer", csrf: { modo: "nenhum" }, loginFormato: "json",
   loginCampos: { usuario: "email", senha: "senha" }, timeoutMs: 15000,
   rotas: {
-    login: ["POST","auth/login"], cadastro: ["POST","users"], usuario: ["GET","users/:id"],
+    login: ["POST","auth/login"], cadastro: ["POST","users"], usuario: ["GET","users/:id"], usuarioPerfil: ["PUT","users/me/perfil"],
     perfil: ["PUT","users/:id"], pets: ["GET","pets"], petCriar: ["POST","pets"],
     petEditar: ["PUT","pets/:id"], petRemover: ["DELETE","pets/:id"],
     shops: ["GET","pet_shops"], shopCriar: ["POST","pet_shops"],
@@ -153,13 +153,13 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     if (!rota) throw new ErroApi(0,"Esta funcionalidade ainda não existe na API Java enviada. Nenhuma alteração foi gravada.");
     return requisitar(rota[0],rota[1],params,dados,op);
   }
-  function usuarioJava(u) { return {id:String(idJava(u.id)),nome:u.nome??"",email:u.email??"",telefone:u.phone??"",endereco:{logradouro:u.endereco??""}}; }
+  function usuarioJava(u) { return {id:String(idJava(u.id)),nome:u.nome??"",email:u.email??"",telefone:u.phone??"",endereco:{logradouro:u.endereco??""},perfil:u.perfil==="PET_SHOP"?"PET_SHOP":"TUTOR",lojista:(u.papeis||[]).includes("LOJISTA")}; }
   function petJava(p) { return {id:String(idJava(p.id)),dono:String(idJava(p.userId)),nome:p.nomePet??"",peso:p.peso??"",especie:p.especie??"",raca:p.raca??"",medico:p.observ??"",nasc:p.nasc??null}; }
   function shopJava(p) { return {id:String(idJava(p.id)),dono:String(idJava(p.userId)),nome:p.nome??"",cnpj:p.cnpj??"",telefone:p.phone??"",tipos:(p.tipos||[]).map(String),levaTraz:!!p.levaTraz,taxaLeva:p.taxaLeva??null,descricao:p.descricao??"",instagram:p.instagram??"",horarios:p.horarios||[],avali:p.avali??null,datacri:p.datacri??null,endereco:{logradouro:p.endereco??"",cidade:p.cidade??"",uf:p.estado??"",cep:p.cep??""}}; }
   function dtoUsuario(d, criar=false) {
     const dto={nome:limitar(d.nome,255,"Nome"),email:limitar(d.email,255,"E-mail"),phone:digitos(d.telefone),endereco:limitar(d.endereco.logradouro,255,"Endereço")};
     if(!dto.endereco) throw new ErroApi(0,"Informe o endereço.");
-    if(criar) dto.senha=d.senha;
+    if(criar){ dto.senha=d.senha; dto.perfil=d.perfil==="PET_SHOP"?"PET_SHOP":"TUTOR"; }
     return dto;
   }
 // Pet.java usa java.util.Date. Conservar a data original quando não editada.
@@ -280,8 +280,8 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     if(["home","meuspetshops","recebidos","meusservicos"].includes(pagina)) tarefas.push(obter("shops",shopJava).then(x=>estado.petshops=x));
     if(["pedido","meus","catalogo","petshop","meuspetshops"].includes(pagina)) tarefas.push(chamar("servicos").then(listaJava).then(xs=>estado.servicos=xs.map(x=>({id:String(idJava(x.id)),nome:String(x.servNome??"Serviço")}))).catch(e=>{if(pagina!=="meus")throw e;}));
     if(["meus","home","catalogo","loja"].includes(pagina)) tarefas.push(chamar("fluxoMeus").then(listaJava).then(xs=>estado.pedidos=xs));
-    if(["recebidos","home"].includes(pagina)) tarefas.push(chamar("fluxoDisponiveis").then(listaJava).then(xs=>estado.disponiveis=xs));
-    if(pagina==="meusservicos") tarefas.push(chamar("fluxoServicos").then(listaJava).then(xs=>estado.atendimentos=xs));
+    if(u.lojista && ["recebidos","home"].includes(pagina)) tarefas.push(chamar("fluxoDisponiveis").then(listaJava).then(xs=>estado.disponiveis=xs));
+    if(u.lojista && pagina==="meusservicos") tarefas.push(chamar("fluxoServicos").then(listaJava).then(xs=>estado.atendimentos=xs));
     tarefas.push(chamar("fotos").then(f=>estado.fotos=f||{}).catch(()=>estado.fotos={}));
     await Promise.all(tarefas); return estado;
   }
@@ -523,6 +523,12 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   const usuario = API ? (estadoApi?.usuario || {}) : (() => { try { return JSON.parse(sessionStorage.getItem("petnet_usuario")) || {}; } catch (e) { return {}; } })();
 // Dono dos dados: cada pet, pet shop e pedido guarda de qual conta ele é
   const DONO = usuario.id || usuario.email || usuario.nome || USUARIO;
+// Modo de uso: tutor ou pet shop. Uma conta só; quem tem pet shop troca de modo pelo menu da conta.
+// Páginas de um lado só mostram a navegação daquele lado; as demais seguem o modo salvo na conta.
+  const LOJISTA = API ? !!usuario.lojista : true;
+  const PAGINAS_LOJA = ["recebidos", "meusservicos", "meuspetshops", "petshop"];
+  const PAGINAS_TUTOR = ["meus", "pedido", "meuspets", "pet", "catalogo"];
+  const MODO = PAGINAS_LOJA.includes(pagina) ? "loja" : PAGINAS_TUTOR.includes(pagina) ? "tutor" : (API && usuario.perfil === "PET_SHOP") ? "loja" : "tutor";
   if (pagina !== "login" && !logado) { location.replace("index.html"); return; }
   if (pagina === "login" && logado) { location.replace("home.html"); return; }
   if (API) {
@@ -1147,18 +1153,35 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   if (topo) {
     const nomeConta = contaAtual().nome || usuario.nome || USUARIO;
     const emailConta = contaAtual().email || usuario.email || "";
-    const secoes = {
+    const LOJA = MODO === "loja";
+    const secoes = LOJA ? {
+      home: ["home"], recebidos: ["recebidos"], servicos: ["meusservicos"], lojas: ["meuspetshops", "petshop", "loja"],
+      perfil: ["perfil", "contato"]
+    } : {
       home: ["home"], catalogo: ["catalogo", "loja"], pedidos: ["meus", "pedido"], pets: ["meuspets", "pet"],
-      perfil: ["perfil", "recebidos", "meusservicos", "meuspetshops", "petshop", "contato"]
+      perfil: ["perfil", "contato"]
     };
     const atual = (s) => (secoes[s] || []).includes(pagina) ? ' aria-current="page"' : "";
     const pag = (p) => pagina === p ? ' aria-current="page"' : "";
-    const itens = [["home", "home.html", "Início", "inicio"], ["catalogo", "catalogo.html", "Catálogo", "catalogo"], ["pedidos", "meus-pedidos.html", "Pedidos", "pedidos"], ["pets", "meus-pets.html", "Pets", "pets"]];
+    const itens = LOJA
+      ? [["home", "home.html", "Início", "inicio"], ["recebidos", "pedidos-recebidos.html", "Pedidos", "caixa"], ["servicos", "meus-servicos.html", "Serviços", "servicos"], ["lojas", "meus-petshops.html", "Lojas", "loja"]]
+      : [["home", "home.html", "Início", "inicio"], ["catalogo", "catalogo.html", "Catálogo", "catalogo"], ["pedidos", "meus-pedidos.html", "Pedidos", "pedidos"], ["pets", "meus-pets.html", "Pets", "pets"]];
+    // Troca de modo: só para quem tem pet shop; quem não tem vê o convite para cadastrar.
+    const trocaModo = !API ? "" : LOJA
+      ? `<button class="menu-modo" type="button" data-modo="TUTOR">${icone("pets")}<span>Mudar para modo tutor<small>Pedidos e cuidados dos seus pets</small></span></button>`
+      : LOJISTA ? `<button class="menu-modo" type="button" data-modo="PET_SHOP">${icone("loja")}<span>Mudar para modo pet shop<small>Pedidos recebidos e serviços</small></span></button>`
+      : `<a class="menu-modo" href="cadastrar-petshop.html">${icone("loja")}<span>Tenho um pet shop<small>Cadastre sua loja e receba pedidos</small></span></a>`;
+    const menuModo = LOJA
+      ? `<a href="pedidos-recebidos.html"${pag("recebidos")}>${icone("caixa")}Pedidos recebidos</a>
+      <a href="meus-servicos.html"${pag("meusservicos")}>${icone("servicos")}Meus serviços</a>
+      <a href="meus-petshops.html"${pag("meuspetshops")}>${icone("loja")}Meus pet shops</a>`
+      : `<a href="meus-pedidos.html"${pag("meus")}>${icone("pedidos")}Meus pedidos</a>
+      <a href="meus-pets.html"${pag("meuspets")}>${icone("pets")}Meus pets</a>`;
     topo.innerHTML = `<div class="topo-interno">
-   <a class="logo" href="home.html" aria-label="PetNet, página inicial"><img class="logo-avatar" src="img/mascote-cabeca.png" alt="" width="42" height="42"><span>Pet<b>Net</b></span></a>
+   <a class="logo" href="home.html" aria-label="PetNet, página inicial"><img class="logo-avatar" src="img/mascote-cabeca.png" alt="" width="42" height="42"><span>Pet<b>Net</b></span>${LOJA ? '<span class="selo-modo">Pet shop</span>' : ""}</a>
    <nav class="nav-principal" aria-label="Navegação principal">${itens.map(([s, href, txt]) => `<a href="${href}"${atual(s)}>${txt}</a>`).join("")}</nav>
    <div class="topo-acoes">
-    <a class="btn btn-ouro topo-cta" href="pedido.html"${pag("pedido")}>${icone("mais")}Novo pedido</a>
+    ${LOJA ? "" : `<a class="btn btn-ouro topo-cta" href="pedido.html"${pag("pedido")}>${icone("mais")}Novo pedido</a>`}
     ${API ? `<a class="icone-botao" href="mensagens.html" id="btn-mensagens" aria-label="Mensagens" title="Mensagens"${pag("mensagens")}>${icone("conversa")}<span class="contador" id="msgs-novas" hidden></span></a>` : ""}
     ${API ? `<div class="avisos">
      <button class="icone-botao" type="button" id="btn-avisos" aria-controls="painel-avisos" aria-expanded="false" aria-label="Notificações" title="Notificações">${icone("sino")}<span class="contador" id="avisos-novos" hidden></span></button>
@@ -1167,19 +1190,15 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       <ul class="lista-avisos" id="lista-avisos" aria-busy="true"></ul>
      </section>
     </div>` : ""}
-    <a class="icone-botao" href="pedidos-recebidos.html" aria-label="Pedidos recebidos pelos seus pet shops" title="Pedidos recebidos"${pag("recebidos")}>${icone("caixa")}<span class="contador" id="novos" hidden></span></a>
+    ${LOJA ? `<a class="icone-botao" href="pedidos-recebidos.html" aria-label="Pedidos recebidos pelos seus pet shops" title="Pedidos recebidos"${pag("recebidos")}>${icone("caixa")}<span class="contador" id="novos" hidden></span></a>` : ""}
     <div class="perfil">
      <button class="avatar-botao${secoes.perfil.includes(pagina) ? " ativo" : ""}" id="btn-perfil" type="button" aria-controls="menu-perfil" aria-expanded="false" aria-label="Abrir menu da conta">${esc(iniciais(nomeConta))}</button>
      <div class="menu-perfil" id="menu-perfil">
       <div class="menu-conta"><span class="avatar-botao" aria-hidden="true">${esc(iniciais(nomeConta))}</span><span><strong>${esc(nomeConta)}</strong>${emailConta ? `<small>${esc(emailConta)}</small>` : ""}</span></div>
       <a href="perfil.html"${pag("perfil")}>${icone("perfil")}Meu perfil</a>
-      <a href="meus-pedidos.html"${pag("meus")}>${icone("pedidos")}Meus pedidos</a>
-      <a href="meus-pets.html"${pag("meuspets")}>${icone("pets")}Meus pets</a>
+      ${menuModo}
       ${API ? `<a href="mensagens.html"${pag("mensagens")}>${icone("conversa")}Mensagens</a>` : ""}
-      <p class="menu-secao">Área do pet shop</p>
-      <a href="pedidos-recebidos.html"${pag("recebidos")}>${icone("caixa")}Pedidos recebidos</a>
-      <a href="meus-servicos.html"${pag("meusservicos")}>${icone("servicos")}Meus serviços</a>
-      <a href="meus-petshops.html"${pag("meuspetshops")}>${icone("loja")}Meus pet shops</a>
+      ${trocaModo ? `<hr>${trocaModo}` : ""}
       <hr>
       <a href="contato.html"${pag("contato")}>${icone("ajuda")}Ajuda e contato</a>
       <button class="sair" type="button">${icone("sair")}Sair</button>
@@ -1218,6 +1237,12 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     document.addEventListener("click", (e) => { if (!menu.contains(e.target) && !btn.contains(e.target)) fecharPerfil(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.classList.contains("aberto")) fecharPerfil(true); });
     menu.addEventListener("focusout", (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== btn) fecharPerfil(); });
+    // Troca de modo (tutor x pet shop): salva na conta e volta para o início do novo modo.
+    menu.querySelector("button[data-modo]")?.addEventListener("click", async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try { await chamar("usuarioPerfil", {}, { perfil: b.dataset.modo }); location.href = "home.html"; }
+      catch (err) { b.disabled = false; alert(err.detalhe || err.message); }
+    });
 
     // ----- Sino: central de notificações -----
     const btnAvisos = document.getElementById("btn-avisos");
@@ -1496,7 +1521,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if (!telefoneValido(telefone)) { msg.textContent = "Digite o telefone com DDD."; return; }
       if (!(API ? enderecoApiValido(endereco) : enderecoCompleto(endereco))) { msg.textContent = API ? "Informe o endereço completo (até 255 caracteres)." : "Preencha o endereço completo, incluindo CEP, rua, número, bairro, cidade e UF."; return; }
       if (senha.length < 6 || !senha.trim()) { msg.textContent = "Crie uma senha de pelo menos 6 caracteres."; return; }
-      if (API) {try {return await executarApi("cadastro", {}, dtoUsuario({nome,telefone,email,senha,endereco},true), {msg,sucesso:"Conta registrada. Entre com suas credenciais.",destino:"index.html"});} catch(e){feedbackApi(msg,e.message);return;}}
+      if (API) {try {return await executarApi("cadastro", {}, dtoUsuario({nome,telefone,email,senha,endereco,perfil:formCriar.elements.perfil?.value},true), {msg,sucesso:formCriar.elements.perfil?.value==="PET_SHOP"?"Conta registrada. Entre para cadastrar o seu pet shop.":"Conta registrada. Entre com suas credenciais.",destino:"index.html"});} catch(e){feedbackApi(msg,e.message);return;}}
       const contas = ler("petnet_contas");
       if (contasComLegado().some((c) => String(c.cpf || "").replace(/\D/g, "") === cpf.replace(/\D/g, "") || String(c.email || "").toLowerCase() === email)) { msg.textContent = "Já existe uma conta com esse CPF ou e-mail."; return; }
       // O identificador é único e nunca muda (nem se o e-mail for trocado ou reaproveitado por outra pessoa).
@@ -3396,6 +3421,26 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     const primeiroNome = String(contaAtual().nome || usuario.nome || "").trim().split(" ")[0];
     const saudacao = document.getElementById("saudacao");
     if (saudacao) saudacao.textContent = primeiroNome ? `Olá, ${primeiroNome}!` : "Olá!";
+    // Modo pet shop: o início mostra a rotina da loja (pedidos, serviços, lojas). Sem loja ainda: convite para cadastrar.
+    if (MODO === "loja") {
+      const lojasConta = estadoApi?.petshops || [];
+      const hero = document.querySelector(".home-hero-texto");
+      const seta = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+      hero.querySelector(".sub").textContent = lojasConta.length ? "Veja os pedidos da sua região e envie propostas." : "Cadastre sua loja para receber pedidos da região.";
+      hero.querySelector(".acao-principal").outerHTML = lojasConta.length
+        ? `<a class="acao-principal" href="pedidos-recebidos.html"><span class="acao-ic">${icone("caixa")}</span><span><strong>Ver pedidos recebidos</strong><small>Pedidos abertos que suas lojas podem atender</small></span>${seta}</a>`
+        : `<a class="acao-principal" href="cadastrar-petshop.html"><span class="acao-ic">${icone("loja")}</span><span><strong>Cadastrar meu pet shop</strong><small>Serviços, endereço, horários e leva e traz</small></span>${seta}</a>`;
+      const atalho = (href, ic, titulo, texto, extra = "") => `<a class="atalho" href="${href}"><span class="atalho-ic">${icone(ic)}</span><strong>${titulo}</strong><small>${texto}</small>${extra}</a>`;
+      const novosLoja = calcularNovos();
+      document.querySelector(".atalhos").innerHTML = lojasConta.length ? [
+        atalho("pedidos-recebidos.html", "caixa", `Pedidos recebidos${novosLoja ? ` <span class="num-badge">${novosLoja > 9 ? "9+" : novosLoja}</span>` : ""}`, "Envie propostas para os pedidos da região"),
+        atalho("meus-servicos.html", "servicos", "Meus serviços", "Propostas enviadas e atendimentos a concluir"),
+        atalho("meus-petshops.html", "loja", lojasConta.length === 1 ? "Meu pet shop" : "Meus pet shops", "Serviços, horários e página da loja"),
+        atalho(`loja.html?id=${encodeURIComponent(lojasConta[0].id)}`, "catalogo", "Página da loja", "Como os clientes veem você no catálogo")
+      ].join("") : "";
+      document.querySelector(".como-funciona").innerHTML = `<h2 id="titulo-como">Como funciona para o pet shop</h2><p class="sub">Da proposta à avaliação, tudo em um só lugar.</p>
+        <ol class="passos"><li><h3>Cadastre a loja</h3><p>Serviços, endereço, horários e leva e traz.</p></li><li><h3>Receba pedidos</h3><p>Tutores da região pedem e também chamam você pelo catálogo.</p></li><li><h3>Envie propostas</h3><p>Valor, data e hora. Combine os detalhes pelo chat.</p></li><li><h3>Atenda e seja avaliado</h3><p>Conclua o serviço, envie fotos e responda as avaliações.</p></li></ol>`;
+    } else {
     const meusPedidos = ler("petnet_pedidos").filter((p) => p.dono === DONO && !pedidoCancelado(p));
     const paraConfirmar = API ? estadoApi.pedidos.filter(p=>p.status==="ABERTO" && p.ofertas.some(o=>o.pendente&&!o.aceita)).length : meusPedidos.filter((p) => !pedidoJaConfirmado(p) && (p.solicitacoes || []).some((s) => s.status === "aguardando_cliente" && !propostaDoProprioDono(p, s))).length;
     const mostrar = (id, n, texto) => {
@@ -3406,7 +3451,10 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     mostrar("home-pedidos", paraConfirmar, paraConfirmar === 1 ? "1 proposta para confirmar" : paraConfirmar + " propostas para confirmar");
     if (paraConfirmar > 0) document.getElementById("home-pedidos-texto").hidden = true;
     const novos = calcularNovos();
-    mostrar("home-recebidos", novos, novos === 1 ? "1 novo" : novos + " novos");
+    // Modo tutor: o atalho da loja vira Mensagens (a área do pet shop fica no outro modo).
+    const atalhoLoja = document.querySelector('.atalho[href="pedidos-recebidos.html"]');
+    if (atalhoLoja && API) atalhoLoja.outerHTML = `<a class="atalho" href="mensagens.html"><span class="atalho-ic">${icone("conversa")}</span><strong>Mensagens</strong><small>Converse com os pet shops sobre seus pedidos</small></a>`;
+    }
   }
 
 // ---------- Contato (página simples; nenhuma mensagem é enviada de verdade) ----------
@@ -3602,20 +3650,20 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         </section>
         <div class="loja-grade">
           <div class="loja-coluna">
-            ${l.descricao ? `<section class="card loja-secao" aria-labelledby="t-sobre"><h2 id="t-sobre">Sobre</h2><p class="loja-descricao">${esc(l.descricao)}</p></section>` : ""}
-            <section class="card loja-secao" aria-labelledby="t-servicos"><h2 id="t-servicos">Serviços</h2>
+            ${l.descricao ? `<section class="card loja-bloco" aria-labelledby="t-sobre"><h2 id="t-sobre">Sobre</h2><p class="loja-descricao">${esc(l.descricao)}</p></section>` : ""}
+            <section class="card loja-bloco" aria-labelledby="t-servicos"><h2 id="t-servicos">Serviços</h2>
               <div class="loja-servicos">${l.servicos.map(s => `<span class="tag-servico">${esc(s.nome)}</span>`).join("") || '<span class="dica">Nenhum serviço ativo</span>'}</div>
               ${l.levaTraz ? `<p class="loja-linha loja-leva">${icone("carro")}<span>Leva e traz · ${Number(l.taxaLeva) ? esc(reais(l.taxaLeva)) : "grátis"}</span></p>` : ""}
             </section>
-            <section class="card loja-secao" aria-labelledby="t-avaliacoes"><h2 id="t-avaliacoes">Avaliações</h2><div id="loja-avaliacoes"><p class="dica">Carregando avaliações…</p></div></section>
+            <section class="card loja-bloco" aria-labelledby="t-avaliacoes"><h2 id="t-avaliacoes">Avaliações</h2><div id="loja-avaliacoes"><p class="dica">Carregando avaliações…</p></div></section>
           </div>
           <aside class="loja-coluna">
-            <section class="card loja-secao" aria-labelledby="t-contato"><h2 id="t-contato">Endereço e contato</h2>
+            <section class="card loja-bloco" aria-labelledby="t-contato"><h2 id="t-contato">Endereço e contato</h2>
               <p class="loja-linha">${icone("local")}<span>${esc(endereco || "Endereço não informado")}</span></p>
               <p class="loja-linha">${icone("telefone")}<span>${esc(telefoneTexto(l.telefone) || "Telefone não informado")}</span></p>
               ${insta}
             </section>
-            <section class="card loja-secao" aria-labelledby="t-horarios"><h2 id="t-horarios">Horário de funcionamento</h2>${tabela}</section>
+            <section class="card loja-bloco" aria-labelledby="t-horarios"><h2 id="t-horarios">Horário de funcionamento</h2>${tabela}</section>
           </aside>
         </div>`;
     }

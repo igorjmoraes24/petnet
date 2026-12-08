@@ -946,11 +946,11 @@ main.pagina-chat{padding-top:clamp(16px,3vw,32px);padding-bottom:clamp(16px,3vw,
 .loja-hero .loja-acao{white-space:nowrap}
 .loja-grade{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
 .loja-coluna{display:grid;gap:16px;min-width:0}
-.loja-secao{margin:0;padding:20px;display:grid;gap:10px}
-.loja-secao h2{margin:0;font-size:1.05rem}
+.loja-bloco{margin:0;padding:20px;display:grid;gap:10px}
+.loja-bloco h2{margin:0;font-size:1.05rem}
 .loja-descricao{margin:0;color:var(--texto-2);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
-.loja-secao .loja-servicos{display:flex;flex-wrap:wrap;gap:6px}
-.loja-secao .loja-linha a{color:var(--violeta-texto);font-weight:500}
+.loja-bloco .loja-servicos{display:flex;flex-wrap:wrap;gap:6px}
+.loja-bloco .loja-linha a{color:var(--violeta-texto);font-weight:500}
 .horarios-lista{list-style:none;margin:0;padding:0;display:grid}
 .horarios-lista li{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:var(--raio-p);font-size:.9rem;color:var(--texto-2);font-variant-numeric:tabular-nums}
 .horarios-lista li+li{border-top:1px solid var(--borda)}
@@ -976,7 +976,7 @@ main.pagina-chat{padding-top:clamp(16px,3vw,32px);padding-bottom:clamp(16px,3vw,
 .loja-hero-texto>*{grid-column:auto;grid-row:auto}
 .loja-situacao{white-space:normal;max-width:100%}
 .pagina-loja #lista{display:grid;gap:16px}
-.loja-coluna>.card.loja-secao,.pagina-loja #lista>.card{margin:0}
+.loja-coluna>.card.loja-bloco,.pagina-loja #lista>.card{margin:0}
 
 /* ---------- Fase 6: pedido recorrente ---------- */
 .repetir-bloco{border:1px solid var(--borda);border-radius:var(--raio);padding:14px 16px;background:var(--violeta-suave)}
@@ -995,3 +995,25 @@ main.pagina-chat{padding-top:clamp(16px,3vw,32px);padding-bottom:clamp(16px,3vw,
 .form-repetir .contra-linha{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .form-repetir select{padding-top:8px;padding-bottom:8px;min-height:40px}
 .selo-chamado .selo.violeta{background:var(--violeta-suave);color:var(--violeta-texto);border-color:var(--violeta-borda)}
+
+/* ---------- Modos tutor e pet shop ---------- */
+.selo-modo{font-size:.68rem;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#1A1230;background:var(--ouro);padding:3px 8px;border-radius:999px;align-self:center}
+.menu-perfil .menu-modo{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border-radius:12px;border:1px solid var(--violeta-borda);background:var(--violeta-suave);color:var(--violeta-texto);text-decoration:none;font:inherit;font-size:.92rem;font-weight:600;cursor:pointer;text-align:left}
+.menu-perfil .menu-modo span{display:grid;gap:2px}
+.menu-perfil .menu-modo small{font-weight:400;font-size:.78rem;color:var(--texto-3)}
+.menu-perfil .menu-modo:hover{border-color:var(--violeta)}
+.menu-perfil .menu-modo:focus-visible{outline:none;box-shadow:var(--foco)}
+.menu-perfil .menu-modo:disabled{opacity:.6;cursor:progress}
+/* Cadastro: como vai usar o PetNet */
+.escolha-perfil{border:0;padding:0;margin:0 0 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.escolha-perfil legend{font-weight:600;font-size:.95rem;margin-bottom:8px;padding:0}
+.escolha-perfil .dica{grid-column:1/-1;margin:0}
+.opcao-perfil{position:relative;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--borda);border-radius:var(--raio);cursor:pointer;margin:0;background:var(--superficie,#fff);transition:border-color .15s,background-color .15s}
+.opcao-perfil input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--violeta)}
+.opcao-perfil span{display:grid;gap:2px;font-weight:400}
+.opcao-perfil strong{font-size:.95rem}
+.opcao-perfil small{color:var(--texto-3);font-size:.8rem;line-height:1.35}
+.opcao-perfil:has(input:checked){border-color:var(--violeta);background:var(--violeta-suave)}
+.opcao-perfil:has(input:focus-visible){box-shadow:var(--foco)}
+@media (max-width:480px){.escolha-perfil{grid-template-columns:1fr}}
+@media (max-width:480px){.logo:has(.selo-modo) span:not(.selo-modo){display:none}.logo .selo-modo{font-size:.62rem}}

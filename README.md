@@ -31,6 +31,8 @@ O **PetNet** conecta tutores de pets e pet shops. O tutor monta **um pedido com 
 
 ## Funcionalidades
 
+Uma conta só serve aos dois lados. No cadastro a pessoa escolhe **"Sou tutor"** ou **"Tenho um pet shop"**, e isso define o modo em que o app abre. Quem tem pet shop troca entre o **modo tutor** e o **modo pet shop** pelo menu da conta: cada modo tem o próprio menu, barra de abas no celular e tela inicial.
+
 **Para o tutor**
 - Cadastro de pets com espécie, raça, peso, data de nascimento, informações médicas e **foto**.
 - **Novo pedido** com vários pets de uma vez, serviços diferentes para cada um e opção de **leva e traz**.
@@ -220,8 +222,9 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | `POST` | `/api/auth/login` | Entra e recebe o token JWT |
-| `POST` | `/api/users` | Cria uma conta (pública) |
-| `GET` `PUT` `DELETE` | `/api/users/{id}` | Consulta, edita ou remove a própria conta |
+| `POST` | `/api/users` | Cria uma conta (pública). Aceita `perfil`: `TUTOR` (padrão) ou `PET_SHOP` |
+| `GET` `PUT` `DELETE` | `/api/users/{id}` | Consulta, edita ou remove a própria conta. A resposta traz `perfil` e `papeis` (`TUTOR`, e `LOJISTA` para quem tem pet shop) |
+| `PUT` | `/api/users/me/perfil` | Troca o modo do app: `{"perfil": "TUTOR" | "PET_SHOP"}`. O modo pet shop exige ter um pet shop |
 
 </details>
 
@@ -340,7 +343,7 @@ psql -U postgres -d petnetdev -f petnet/src/main/resources/schema.sql
 
 | Tabela | Uso |
 | --- | --- |
-| `usuarios` | Contas (tutor e/ou dono de pet shop) |
+| `usuarios` | Contas (tutor e/ou dono de pet shop), com o modo preferido do app (`user_perfil`) |
 | `pets` | Pets de cada tutor |
 | `pet_shops` | Estabelecimentos, com a nota média, apresentação e Instagram |
 | `shop_horarios` | Horário de funcionamento de cada loja (um intervalo por dia da semana) |
@@ -383,6 +386,7 @@ erDiagram
 ## Segurança
 
 - Autenticação **stateless com JWT**. O token vale 24 horas e fica no `sessionStorage` do navegador.
+- **Papéis**: toda conta é `TUTOR`; quem tem pet shop cadastrado também é `LOJISTA`. O papel é calculado a cada requisição, então vale assim que a loja é criada. As ações do lado da loja (pedidos disponíveis, propostas, concluir serviços, fotos do atendimento, responder avaliações e avaliar clientes) exigem `LOJISTA`.
 - Cada rota confere o **dono do recurso**: ninguém vê ou altera pets, pedidos, conversas ou fotos de outra conta.
 - Decisões sobre um pedido (aceitar, cancelar, concluir, enviar mensagem) **travam a linha do pedido** (`SELECT … FOR UPDATE`) para evitar condições de corrida.
 - O telefone/WhatsApp só é revelado **depois do aceite** da proposta.

@@ -29,7 +29,7 @@ public class UserService {
 
     public User buscarPorId(Long id) {
         if(!SecurityUtils.getAuthenticatedUser().getId().equals(id))throw new ForbiddenException("Perfil de outra conta.");
-        return userRepository.findById(id)
+        return userRepository.findById(id).map(u -> { u.setLojista(userRepository.temPetshop(u.getId())); return u; })
                 .orElseThrow(() -> new NotFoundException("Usuario não encontrado com o ID: " + id));
     }
 
@@ -37,6 +37,9 @@ public class UserService {
     public User salvar(User user) {
         // Regra de Negócio: Não permite cadastrar e-mails duplicados
         validar(user,true);user.setId(null);user.setDatacri(new java.util.Date());
+        // Perfil escolhido no cadastro ("Sou tutor" ou "Tenho um pet shop"). Só muda o modo inicial do app.
+        if(user.getPerfil()==null||user.getPerfil().isBlank())user.setPerfil("TUTOR");
+        if(!java.util.Set.of("TUTOR","PET_SHOP").contains(user.getPerfil()))throw new RulesException("Perfil inválido.");
         if (userRepository.findByEmail(user.getEmail()).isPresent()) {
             throw new RulesException("Já existe um usuário cadastrado com este e-mail!");
         }
@@ -69,6 +72,16 @@ public class UserService {
         }
 
     private void validar(User u,boolean novo){if(u.getNome()==null||u.getNome().isBlank()||u.getNome().length()>255||u.getEmail()==null||!u.getEmail().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")||u.getEmail().length()>255||u.getPhone()==null||!u.getPhone().matches("[1-9][0-9]{9,10}")||u.getEndereco()==null||u.getEndereco().isBlank()||u.getEndereco().length()>255||(novo||u.getSenha()!=null&&!u.getSenha().isBlank())&&(u.getSenha()==null||u.getSenha().length()<6||u.getSenha().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72))throw new RulesException("Dados da conta inválidos.");u.setEmail(u.getEmail().trim().toLowerCase(java.util.Locale.ROOT));}
+    /** Troca o modo preferido (tutor ou pet shop). O modo pet shop exige ter um pet shop cadastrado. */
+    @Transactional
+    public User mudarPerfil(String perfil) {
+        User u = buscarPorId(SecurityUtils.getAuthenticatedUser().getId());
+        if (!java.util.Set.of("TUTOR", "PET_SHOP").contains(perfil)) throw new RulesException("Perfil inválido.");
+        if ("PET_SHOP".equals(perfil) && !u.isLojista()) throw new RulesException("Cadastre um pet shop para usar o modo pet shop.");
+        u.setPerfil(perfil);
+        userRepository.save(u);
+        return u;
+    }
     @Transactional
     public void deleteUser(Long id) {
         User usuarioLogado = SecurityUtils.getAuthenticatedUser();

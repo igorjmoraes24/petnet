@@ -218,6 +218,11 @@ CREATE TABLE IF NOT EXISTS shop_horarios (
     CHECK (abre < fecha)
 );
 
+-- ---------- Perfil da conta ----------
+-- Uma conta só: todo usuário é tutor e ganha o papel de lojista ao cadastrar um pet shop.
+-- user_perfil guarda o modo em que a pessoa prefere usar o app (escolhido no cadastro e trocado pelo menu).
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS user_perfil varchar(10) NOT NULL DEFAULT 'TUTOR' CHECK (user_perfil IN ('TUTOR', 'PET_SHOP'));
+
 -- ---------- Pedido recorrente com o mesmo pet shop ----------
 -- Criada a partir de um pedido concluído. Uma tarefa do servidor cria o próximo pedido alguns dias antes de proxima_data,
 -- com os mesmos pets e serviços, exclusivo para a loja por 48 h; depois ele abre para todas.
