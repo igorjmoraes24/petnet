@@ -23,6 +23,7 @@ O **PetNet** conecta tutores de pets e pet shops. O tutor monta **um pedido com 
 - [Tecnologias](#tecnologias)
 - [Como rodar](#como-rodar)
 - [Configuração](#configuração)
+- [Publicar online](#publicar-online)
 - [Estrutura do projeto](#estrutura-do-projeto)
 - [API](#api)
 - [Banco de dados](#banco-de-dados)
@@ -145,6 +146,8 @@ As configurações ficam em `petnet/src/main/resources/application.properties`. 
 
 | Propriedade | Variável de ambiente | Padrão |
 | --- | --- | --- |
+| `server.port` | `PORT` | `8080` |
+| `spring.jpa.show-sql` | `SHOW_SQL` | `true` (use `false` online) |
 | `spring.datasource.url` | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/petnetdev` |
 | `spring.datasource.username` | `SPRING_DATASOURCE_USERNAME` | `postgres` |
 | `spring.datasource.password` | `SPRING_DATASOURCE_PASSWORD` | — |
@@ -159,6 +162,54 @@ As configurações ficam em `petnet/src/main/resources/application.properties`. 
 > A chave JWT e a senha do banco que estão no arquivo servem só para desenvolvimento. Em qualquer ambiente público, troque as duas por variáveis de ambiente.
 
 **Front em outro servidor:** se o front rodar fora do Spring (por exemplo `localhost:5173`), o `script.js` aponta automaticamente para `http://localhost:8080/api/`. Essa origem precisa estar em `app.cors.allowed-origins`.
+
+## Publicar online
+
+Para demonstração, gratuito: o app roda no **Render** (com o `Dockerfile` da pasta `petnet/`) e o banco fica no **Neon**, que não expira. O banco gratuito do Render é apagado depois de 30 dias, por isso ele não é usado. As tabelas são criadas sozinhas pelo `schema.sql` na primeira subida, e as fotos ficam no próprio banco.
+
+**1. Banco no Neon** ([neon.com](https://neon.com))
+1. Crie uma conta e um projeto (região mais próxima: São Paulo, se houver, ou `US East`).
+2. Em **Connect**, copie a connection string. Ela vem neste formato:
+   `postgresql://USUARIO:SENHA@HOST/NOME_DO_BANCO?sslmode=require`
+3. Separe as partes para usar no Render:
+   - `SPRING_DATASOURCE_URL` = `jdbc:postgresql://HOST/NOME_DO_BANCO?sslmode=require`
+   - `SPRING_DATASOURCE_USERNAME` = `USUARIO`
+   - `SPRING_DATASOURCE_PASSWORD` = `SENHA`
+
+**2. App no Render** ([render.com](https://render.com))
+1. Crie uma conta entrando com o GitHub e clique em **New → Web Service**.
+2. Escolha o repositório `petnet`.
+3. Preencha:
+   - **Root Directory**: `petnet`
+   - **Language / Runtime**: `Docker`
+   - **Instance Type**: `Free`
+4. Em **Environment Variables**, adicione:
+
+| Variável | Valor |
+| --- | --- |
+| `SPRING_DATASOURCE_URL` | a URL `jdbc:` montada no passo 1 |
+| `SPRING_DATASOURCE_USERNAME` | o usuário do Neon |
+| `SPRING_DATASOURCE_PASSWORD` | a senha do Neon |
+| `JWT_SECRET` | uma frase longa e aleatória (64 caracteres ou mais), só de vocês |
+| `SHOW_SQL` | `false` |
+
+5. Clique em **Deploy**. A primeira compilação leva alguns minutos. No fim, o Render mostra o link `https://NOME.onrender.com`.
+
+**3. Manter acordado (para a apresentação)**
+
+No plano gratuito o Render desliga o app depois de 15 minutos sem acesso, e a próxima visita demora cerca de 1 minuto. Para evitar isso:
+1. Crie uma conta no [UptimeRobot](https://uptimerobot.com) (gratuito).
+2. Adicione um monitor **HTTP(s)** para `https://NOME.onrender.com/index.html`, a cada **5 minutos**.
+
+As 750 horas gratuitas por mês do Render cobrem o mês inteiro ligado.
+
+**4. Antes da apresentação**
+- Crie as contas de demonstração pelo próprio site: um tutor com pets e um pet shop com serviços, horários e apresentação.
+- Faça alguns pedidos, propostas e avaliações, para o catálogo e as telas não aparecerem vazios.
+- Cada `git push` na `main` publica a versão nova sozinho (Auto-Deploy).
+
+> [!IMPORTANT]
+> Nunca coloque a senha do Neon ou o `JWT_SECRET` em arquivos do repositório: eles ficam só nas variáveis de ambiente do Render.
 
 ## Estrutura do projeto
 
