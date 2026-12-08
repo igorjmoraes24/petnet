@@ -135,4 +135,47 @@ public class CatalogoService {
                 + "WHERE shop_cidade IS NOT NULL AND trim(shop_cidade) <> '' "
                 + "GROUP BY " + chave + ", shop_estado ORDER BY " + chave + ", shop_estado");
     }
+
+    /**
+     * Avaliações de uma loja: resumo (média, total e quantas de cada nota) e as 50 mais recentes,
+     * com comentário e resposta da loja. O autor aparece só como "Ana S.".
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> avaliacoes(Long shopId) {
+        if (db.queryForObject("SELECT count(*) FROM pet_shops WHERE shop_id = ?", Long.class, shopId) == 0)
+            throw new com.petnet.petnet.Exception.NotFoundException("Pet shop não encontrado.");
+        Map<String, Object> r = new LinkedHashMap<>();
+        long[] porNota = new long[6];
+        db.query("SELECT ofer_ava_nota::int AS n, count(*) AS q FROM ofertas WHERE shop_id = ? AND ofer_aceita AND ofer_ava_nota IS NOT NULL GROUP BY 1",
+                rs -> { int n = rs.getInt("n"); if (n >= 1 && n <= 5) porNota[n] = rs.getLong("q"); }, shopId);
+        long total = 0, soma = 0;
+        Map<String, Long> notas = new LinkedHashMap<>();
+        for (int n = 5; n >= 1; n--) { notas.put(String.valueOf(n), porNota[n]); total += porNota[n]; soma += n * porNota[n]; }
+        r.put("media", total == 0 ? 0.0 : Math.round(soma * 10.0 / total) / 10.0);
+        r.put("total", total);
+        r.put("notas", notas);
+        r.put("avaliacoes", db.query("""
+                SELECT o.ofer_ava_nota::int AS nota, o.ofer_ava_desc AS comentario,
+                       coalesce(o.ofer_ava_data, p.pedi_concluido_em, o.ofer_datacri::timestamptz) AS data,
+                       o.ofer_resposta AS resposta, o.ofer_resposta_data AS respostadata,
+                       split_part(trim(u.user_nome), ' ', 1) AS nome,
+                       left(nullif(split_part(trim(u.user_nome), ' ', 2), ''), 1) AS inicial,
+                       (SELECT string_agg(DISTINCT s.serv_nome, ', ') FROM pet_itens i JOIN servicos s ON s.serv_id = i.serv_id WHERE i.pedi_id = p.pedi_id) AS servicos
+                  FROM ofertas o JOIN pedidos p ON p.pedi_id = o.pedi_id JOIN usuarios u ON u.user_id = p.user_tutor_id
+                 WHERE o.shop_id = ? AND o.ofer_aceita AND o.ofer_ava_nota IS NOT NULL
+                 ORDER BY 3 DESC, o.ofer_id DESC LIMIT 50""", (rs, i) -> {
+            Map<String, Object> a = new LinkedHashMap<>();
+            a.put("nota", rs.getInt("nota"));
+            a.put("comentario", rs.getString("comentario"));
+            a.put("data", rs.getTimestamp("data").toInstant().toString());
+            String inicial = rs.getString("inicial");
+            a.put("autor", rs.getString("nome") + (inicial == null ? "" : " " + inicial.toUpperCase(Locale.ROOT) + "."));
+            a.put("servicos", rs.getString("servicos"));
+            a.put("resposta", rs.getString("resposta"));
+            var rd = rs.getTimestamp("respostadata");
+            a.put("respostaData", rd == null ? null : rd.toInstant().toString());
+            return a;
+        }, shopId));
+        return r;
+    }
 }

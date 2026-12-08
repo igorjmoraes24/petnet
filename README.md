@@ -34,14 +34,15 @@ O **PetNet** conecta tutores de pets e pet shops. O tutor monta **um pedido com 
 **Para o tutor**
 - Cadastro de pets com espécie, raça, peso, data de nascimento, informações médicas e **foto**.
 - **Novo pedido** com vários pets de uma vez, serviços diferentes para cada um e opção de **leva e traz**.
-- **Catálogo de pet shops** com filtros por nome, cidade e serviços. Dá para chamar uma loja direto com um pedido aberto.
-- **Propostas** em Meus pedidos, ordenadas pelo menor total: valor, data e hora do atendimento e taxa de leva e traz. Dá para aceitar, recusar, fazer **uma contraproposta** de valor, cancelar o pedido e **avaliar** de 1 a 5 estrelas.
+- **Catálogo de pet shops** com filtros por nome, cidade e serviços. A nota de cada loja abre as **avaliações**: média, quantas de cada nota e os comentários com a resposta da loja. Dá para chamar uma loja direto com um pedido aberto.
+- **Propostas** em Meus pedidos, ordenadas pelo menor total: valor, data e hora do atendimento e taxa de leva e traz. Dá para aceitar, recusar, fazer **uma contraproposta** de valor, cancelar o pedido e **avaliar** de 1 a 5 estrelas, até 30 dias depois da conclusão.
 
 **Para o pet shop**
 - Cadastro de um ou mais estabelecimentos com os serviços oferecidos e, se quiser, **leva e traz** com taxa fixa.
 - **Pedidos recebidos**: pedidos abertos da região que a loja atende por inteiro. Os pedidos em que o cliente chamou a loja pelo catálogo aparecem destacados no topo.
 - **Meus serviços**: conclusão de cada serviço, de um pedido inteiro ou de todos os pendentes de uma vez.
 - **Fotos do atendimento**: até 6 fotos de "como ficou" por pedido, que o cliente vê no pedido e recebe aviso no sino.
+- **Avaliações**: responde publicamente à avaliação de cada cliente (a resposta aparece no catálogo) e dá uma nota de 1 a 5 ao cliente. Nos pedidos, vê a média que os pet shops deram a cada cliente.
 
 **Para os dois**
 - **Chat por pedido** entre tutor e cada pet shop, com **fotos** (até 20 por conversa, com legenda e visualização ampliada), contador de não lidas, "visto" e conversa só para leitura quando o pedido termina.
@@ -60,7 +61,7 @@ flowchart LR
     B -->|tutor desiste| X[CANCELADO]
     C --> D{EM_ANDAMENTO}
     D -->|loja conclui os serviços| E{CONCLUIDO}
-    E --> F[Tutor avalia de 1 a 5]
+    E --> F[Tutor e loja se avaliam<br>em até 30 dias]
 ```
 
 - Só lojas que oferecem **todos** os serviços do pedido podem enviar proposta.
@@ -68,6 +69,7 @@ flowchart LR
 - O tutor pode fazer **uma contraproposta** menor por proposta. A loja tem 48 horas para aceitar ou manter o valor; sem resposta, vale o valor original. Enquanto ela não responde, a proposta não pode ser aceita.
 - Aceitar uma proposta encerra as outras. A partir daí, só a loja escolhida continua conversando com o tutor.
 - A nota média de cada pet shop é recalculada a cada avaliação e aparece no catálogo.
+- Depois da conclusão, tutor e loja têm **30 dias** para se avaliar. A loja pode responder à avaliação (e editar a resposta). O tutor vê só a própria média no perfil, nunca a nota de cada loja.
 
 ## Tecnologias
 
@@ -252,7 +254,10 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | `POST` | `/api/fluxo/pedidos/{id}/concluir` | Pet shop conclui todo o pedido |
 | `POST` | `/api/fluxo/pedidos/{id}/itens/{item}/concluir` | Pet shop conclui um serviço |
 | `POST` | `/api/fluxo/lojas/{id}/concluir` | Conclui todos os pendentes de uma loja |
-| `POST` | `/api/fluxo/pedidos/{id}/avaliar` | Tutor avalia de 1 a 5 |
+| `POST` | `/api/fluxo/pedidos/{id}/avaliar` | Tutor avalia a loja de 1 a 5 (até 30 dias após a conclusão) |
+| `POST` | `/api/fluxo/pedidos/{id}/avaliacao/resposta` | Loja responde publicamente à avaliação (pode editar) |
+| `POST` | `/api/fluxo/pedidos/{id}/avaliar-tutor` | Loja avalia o cliente de 1 a 5 |
+| `GET` | `/api/fluxo/minha-nota` | Média e quantidade de notas que o tutor recebeu |
 | `POST` | `/api/fluxo/contato` | Mensagem para a equipe (Ajuda e contato) |
 
 </details>
@@ -264,6 +269,7 @@ Todas as rotas ficam em `/api` e, exceto login e cadastro, exigem o cabeçalho `
 | --- | --- | --- |
 | `GET` | `/api/catalogo/pet_shops` | Busca pet shops por nome, cidade e serviços |
 | `GET` | `/api/catalogo/cidades` | Cidades com pet shops cadastrados |
+| `GET` | `/api/catalogo/pet_shops/{id}/avaliacoes` | Resumo e últimas 50 avaliações de uma loja, com as respostas |
 
 </details>
 
@@ -332,7 +338,7 @@ psql -U postgres -d petnetdev -f petnet/src/main/resources/schema.sql
 | `shop_servicos` | Serviços que cada pet shop oferece |
 | `pedidos` | Pedidos e seu status |
 | `pet_itens` | Cada pet + serviço de um pedido |
-| `ofertas` | Propostas (valor, horário, leva e traz, contraproposta) e avaliações |
+| `ofertas` | Propostas (valor, horário, leva e traz, contraproposta) e avaliações nos dois sentidos, com a resposta da loja |
 | `pedido_contatos` | Lojas chamadas pelo catálogo |
 | `conversas` / `mensagens` | Chat por pedido e loja |
 | `pet_fotos` / `usuario_fotos` | Fotos de pets e de perfil, em `bytea` |

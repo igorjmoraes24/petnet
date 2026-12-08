@@ -22,6 +22,9 @@ public class CatalogoController {
         return catalogo.listar(nome, cidade, uf, servicos);
     }
 
+    @GetMapping("/pet_shops/{id}/avaliacoes")
+    public Map<String, Object> avaliacoes(@PathVariable Long id) { return catalogo.avaliacoes(id); }
+
     @GetMapping("/cidades")
     public List<Map<String, Object>> cidades() { return catalogo.cidades(); }
 }

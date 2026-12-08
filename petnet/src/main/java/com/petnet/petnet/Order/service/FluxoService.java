@@ -67,7 +67,7 @@ public class FluxoService {
     }
     private List<Map<String,Object>> ofertas(Long id,boolean doTutor) {
         // valorfinal = valor combinado (contraproposta aceita ou valor original); total = valorfinal + taxa de leva e traz.
-        String sql="SELECT o.ofer_id AS id,o.shop_id AS shopid,o.ofer_desc AS descricao,o.ofer_status AS pendente,o.ofer_aceita AS aceita,o.ofer_ava_nota AS nota,o.ofer_ava_desc AS comentario,coalesce(o.ofer_shop_nome,l.shop_nome) AS loja,coalesce(o.ofer_shop_endereco,l.shop_endereco) AS endereco,coalesce(o.ofer_shop_cidade,l.shop_cidade) AS cidade,coalesce(o.ofer_shop_estado,l.shop_estado) AS uf,coalesce(o.ofer_shop_cep,l.shop_cep) AS cep,"
+        String sql="SELECT o.ofer_id AS id,o.shop_id AS shopid,o.ofer_desc AS descricao,o.ofer_status AS pendente,o.ofer_aceita AS aceita,o.ofer_ava_nota AS nota,o.ofer_ava_desc AS comentario,o.ofer_ava_data AS avadata,o.ofer_resposta AS resposta,o.ofer_resposta_data AS respostadata,"+(doTutor?"":"o.ofer_tutor_nota AS tutornota,")+"coalesce(o.ofer_shop_nome,l.shop_nome) AS loja,coalesce(o.ofer_shop_endereco,l.shop_endereco) AS endereco,coalesce(o.ofer_shop_cidade,l.shop_cidade) AS cidade,coalesce(o.ofer_shop_estado,l.shop_estado) AS uf,coalesce(o.ofer_shop_cep,l.shop_cep) AS cep,"
             +"o.ofer_valor AS valor,o.ofer_horario AS horario,o.ofer_taxa_leva AS taxaleva,o.ofer_contra_valor AS contravalor,o.ofer_contra_data AS contradata,o.ofer_negociacao AS negociacao,"
             +"CASE WHEN o.ofer_negociacao='ACEITA' THEN o.ofer_contra_valor ELSE o.ofer_valor END AS valorfinal,"
             +"(CASE WHEN o.ofer_negociacao='ACEITA' THEN o.ofer_contra_valor ELSE o.ofer_valor END)+coalesce(o.ofer_taxa_leva,0) AS total "
@@ -81,8 +81,10 @@ public class FluxoService {
     }
     private List<Map<String,Object>> lista(String cond,boolean doTutor,Object... args) {
         expirarContrapropostas();
-        var rows=db.queryForList("SELECT p.pedi_id AS id,p.user_tutor_id AS tutorid,p.pedi_status AS status,p.pedi_datacri AS datacri,p.pedi_agendamento AS agendamento,p.pedi_observacoes AS observacoes,p.pedi_leva_traz AS levatraz FROM pedidos p WHERE "+cond+" ORDER BY p.pedi_id DESC",args);
-        for(var r:rows){long id=numero(r,"id"); r.put("itens",itens(id));r.put("ofertas",ofertas(id,doTutor));r.put("contatos",contatos(id,doTutor));r.put("fotos",fotos.ids(id));}
+        // avaliarate: fim do prazo de 30 dias para as avaliações (só em pedidos concluídos).
+        var rows=db.queryForList("SELECT p.pedi_id AS id,p.user_tutor_id AS tutorid,p.pedi_status AS status,p.pedi_datacri AS datacri,p.pedi_agendamento AS agendamento,p.pedi_observacoes AS observacoes,p.pedi_leva_traz AS levatraz,p.pedi_concluido_em AS concluidoem,p.pedi_concluido_em + make_interval(days => "+DIAS_AVALIAR+") AS avaliarate,(p.pedi_concluido_em + make_interval(days => "+DIAS_AVALIAR+") > now()) AS podeavaliar FROM pedidos p WHERE "+cond+" ORDER BY p.pedi_id DESC",args);
+        for(var r:rows){long id=numero(r,"id"); r.put("itens",itens(id));r.put("ofertas",ofertas(id,doTutor));r.put("contatos",contatos(id,doTutor));r.put("fotos",fotos.ids(id));
+            if(!doTutor) r.put("tutor",reputacao(numero(r,"tutorid")));}
         return rows;
     }
     // ---------- Contraproposta: vale 48 h; depois disso, vale o valor original ----------
@@ -223,19 +225,58 @@ public class FluxoService {
         if(itemId==null)db.update("UPDATE pet_itens SET concluido=true WHERE pedi_id=?",id);
         else exigir(db.update("UPDATE pet_itens SET concluido=true WHERE pedi_id=? AND petitens_id=? AND NOT concluido",id,itemId)==1,"Item inexistente ou já concluído.");
         Long pendentes=db.queryForObject("SELECT count(*) FROM pet_itens WHERE pedi_id=? AND NOT concluido",Long.class,id);
-        if(pendentes==0){db.update("UPDATE pedidos SET pedi_status='CONCLUIDO' WHERE pedi_id=?",id);
+        if(pendentes==0){db.update("UPDATE pedidos SET pedi_status='CONCLUIDO',pedi_concluido_em=now() WHERE pedi_id=?",id);
             avisos.avisar(numero(p,"user_tutor_id"),NotificacaoService.SERVICO_CONCLUIDO,lojaInfo(numero(o,"shop_id")).get("shop_nome")+" concluiu "+pedidoTexto(id)+". Conte como foi: avalie o atendimento.",linkTutor(id));}
     }
     @Transactional public void concluirLoja(Long shopId){
         loja(shopId);var ids=db.queryForList("SELECT p.pedi_id FROM pedidos p JOIN ofertas o ON o.pedi_id=p.pedi_id WHERE o.shop_id=? AND o.ofer_aceita=true AND p.pedi_status='EM_ANDAMENTO' ORDER BY p.pedi_id FOR UPDATE OF p",Long.class,shopId);
         for(Long id:ids) concluir(id,null);
     }
+    // ---------- Avaliações: o tutor avalia a loja e a loja avalia o tutor, até 30 dias depois da conclusão ----------
+    public static final int DIAS_AVALIAR=30;
+    public record Resposta(String texto) {}
+    public record NotaTutor(Integer nota) {}
+    private void dentroDoPrazo(Map<String,Object> p){
+        exigir(estado(p,"CONCLUIDO"),"Conclua o atendimento antes de avaliar.");
+        Object fim=p.get("pedi_concluido_em");
+        exigir(fim!=null && ((java.sql.Timestamp)fim).toInstant().plus(java.time.Duration.ofDays(DIAS_AVALIAR)).isAfter(java.time.Instant.now()),
+            "O prazo para avaliar este atendimento terminou ("+DIAS_AVALIAR+" dias depois da conclusão).");
+    }
+    private void nota(Integer n){exigir(n!=null && n>=1 && n<=5,"Nota deve ser inteira de 1 a 5.");}
+
     @Transactional public void avaliar(Long id,Avaliacao req){
-        var p=travar(id);tutor(p);exigir(estado(p,"CONCLUIDO"),"Conclua o atendimento antes de avaliar.");var o=aceita(id);
-        exigir(req!=null && req.nota()!=null && req.nota()>=1 && req.nota()<=5,"Nota deve ser inteira de 1 a 5.");exigir(o.get("ofer_ava_nota")==null,"Atendimento já avaliado.");
+        var p=travar(id);tutor(p);dentroDoPrazo(p);var o=aceita(id);
+        nota(req==null?null:req.nota());exigir(o.get("ofer_ava_nota")==null,"Atendimento já avaliado.");
         long shop=numero(o,"shop_id");um("SELECT shop_id FROM pet_shops WHERE shop_id=? FOR UPDATE",shop);
-        db.update("UPDATE ofertas SET ofer_ava_nota=?,ofer_ava_desc=? WHERE ofer_id=?",req.nota(),texto(req.comentario(),300),numero(o,"ofer_id"));
+        db.update("UPDATE ofertas SET ofer_ava_nota=?,ofer_ava_desc=?,ofer_ava_data=now() WHERE ofer_id=?",req.nota(),texto(req.comentario(),300),numero(o,"ofer_id"));
         db.update("UPDATE pet_shops SET shop_avaliacao=(SELECT avg(ofer_ava_nota) FROM ofertas WHERE shop_id=? AND ofer_aceita=true) WHERE shop_id=?",shop,shop);
         avisos.avisar(numero(lojaInfo(shop),"shop_dono_id"),NotificacaoService.NOVA_AVALIACAO,nomeUsuario(numero(p,"user_tutor_id"))+" avaliou "+pedidoTexto(id)+" com "+req.nota()+(req.nota()==1?" estrela.":" estrelas."),linkServicos(id));
     }
+
+    /** Resposta pública da loja à avaliação. Pode ser editada; o tutor é avisado só na primeira vez. */
+    @Transactional public void responder(Long id,Resposta req){
+        var p=travar(id);var o=aceita(id);loja(numero(o,"shop_id"));
+        exigir(o.get("ofer_ava_nota")!=null,"O cliente ainda não avaliou este atendimento.");
+        String t=texto(req==null?null:req.texto(),500);exigir(!t.isBlank(),"Escreva a resposta.");
+        boolean primeira=o.get("ofer_resposta")==null;
+        db.update("UPDATE ofertas SET ofer_resposta=?,ofer_resposta_data=now() WHERE ofer_id=?",t,numero(o,"ofer_id"));
+        if(primeira) avisos.avisar(numero(p,"user_tutor_id"),NotificacaoService.AVALIACAO_RESPONDIDA,lojaInfo(numero(o,"shop_id")).get("shop_nome")+" respondeu sua avaliação de "+pedidoTexto(id)+".",linkTutor(id));
+    }
+
+    /** A loja escolhida avalia o tutor. Sem aviso: o tutor vê só a própria média, nunca a nota de cada loja. */
+    @Transactional public void avaliarTutor(Long id,NotaTutor req){
+        var p=travar(id);var o=aceita(id);loja(numero(o,"shop_id"));dentroDoPrazo(p);
+        nota(req==null?null:req.nota());exigir(o.get("ofer_tutor_nota")==null,"Você já avaliou este cliente.");
+        db.update("UPDATE ofertas SET ofer_tutor_nota=?,ofer_tutor_data=now() WHERE ofer_id=?",req.nota(),numero(o,"ofer_id"));
+    }
+
+    /** Média e quantidade de notas que os pet shops deram a um tutor, mais o primeiro nome dele. */
+    private Map<String,Object> reputacao(long tutorId){
+        var r=um("SELECT split_part(u.user_nome,' ',1) AS nome,(SELECT round(avg(o.ofer_tutor_nota)::numeric,1) FROM ofertas o JOIN pedidos p ON p.pedi_id=o.pedi_id WHERE p.user_tutor_id=u.user_id AND o.ofer_tutor_nota IS NOT NULL) AS media,(SELECT count(*) FROM ofertas o JOIN pedidos p ON p.pedi_id=o.pedi_id WHERE p.user_tutor_id=u.user_id AND o.ofer_tutor_nota IS NOT NULL) AS avaliacoes FROM usuarios u WHERE u.user_id=?",tutorId);
+        Map<String,Object> m=new LinkedHashMap<>();
+        m.put("nome",r.get("nome"));m.put("media",r.get("media")==null?null:((Number)r.get("media")).doubleValue());m.put("avaliacoes",numero(r,"avaliacoes"));
+        return m;
+    }
+    /** O próprio tutor vê só a média e a quantidade. */
+    @Transactional(readOnly=true) public Map<String,Object> minhaNota(){var m=reputacao(uid());m.remove("nome");return m;}
 }

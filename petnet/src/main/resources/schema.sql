@@ -193,7 +193,20 @@ CREATE TABLE IF NOT EXISTS pedido_fotos (
     foto_datacri  timestamptz NOT NULL DEFAULT now()
 );
 
+-- ---------- Avaliações nos dois sentidos ----------
+-- Data de conclusão do pedido: a avaliação (do tutor e da loja) fica aberta por 30 dias a partir dela.
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pedi_concluido_em timestamptz;
+-- Pedidos concluídos antes desta coluna existir ganham a data de hoje (e, com ela, 30 dias para avaliar).
+UPDATE pedidos SET pedi_concluido_em = now() WHERE pedi_status = 'CONCLUIDO' AND pedi_concluido_em IS NULL;
+ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS ofer_ava_data       timestamptz;   -- quando o tutor avaliou a loja
+ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS ofer_resposta       varchar(500);  -- resposta pública da loja à avaliação
+ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS ofer_resposta_data  timestamptz;
+-- Nota que a loja dá ao tutor (1 a 5). Os pet shops veem só a média e a quantidade; o tutor vê só a própria média.
+ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS ofer_tutor_nota     smallint CHECK (ofer_tutor_nota BETWEEN 1 AND 5);
+ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS ofer_tutor_data     timestamptz;
+
 -- ---------- Índices ----------
+CREATE INDEX IF NOT EXISTS petnet_ofertas_avaliadas ON ofertas (shop_id, ofer_ava_data DESC) WHERE ofer_ava_nota IS NOT NULL;
 CREATE INDEX IF NOT EXISTS pedido_fotos_pedido_idx ON pedido_fotos (pedi_id, foto_id);
 CREATE INDEX IF NOT EXISTS notificacoes_usuario_idx    ON notificacoes (user_id, notif_id DESC);
 CREATE INDEX IF NOT EXISTS notificacoes_nao_lidas_idx  ON notificacoes (user_id) WHERE notif_lida IS NULL;

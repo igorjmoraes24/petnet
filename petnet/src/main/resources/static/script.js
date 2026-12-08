@@ -22,8 +22,8 @@ const PETNET_CONFIG = {
     fluxoAceitar:["POST","fluxo/pedidos/:id/ofertas/:oferta/aceitar"], fluxoRecusar:["POST","fluxo/pedidos/:id/ofertas/:oferta/recusar"],
     fluxoContra:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta"], fluxoContraAceitar:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta/aceitar"], fluxoContraRecusar:["POST","fluxo/pedidos/:id/ofertas/:oferta/contraproposta/recusar"],
     fluxoCancelar:["POST","fluxo/pedidos/:id/cancelar"], fluxoConcluir:["POST","fluxo/pedidos/:id/concluir"],
-    fluxoItem:["POST","fluxo/pedidos/:id/itens/:item/concluir"], fluxoLote:["POST","fluxo/lojas/:id/concluir"], fluxoAvaliar:["POST","fluxo/pedidos/:id/avaliar"], contato:["POST","fluxo/contato"],
-    fluxoContatar:["POST","fluxo/pedidos/:id/contatos"], catalogo:["GET","catalogo/pet_shops"], catalogoCidades:["GET","catalogo/cidades"], fotos:["GET","fotos"],
+    fluxoItem:["POST","fluxo/pedidos/:id/itens/:item/concluir"], fluxoLote:["POST","fluxo/lojas/:id/concluir"], fluxoAvaliar:["POST","fluxo/pedidos/:id/avaliar"], fluxoResponder:["POST","fluxo/pedidos/:id/avaliacao/resposta"], fluxoAvaliarTutor:["POST","fluxo/pedidos/:id/avaliar-tutor"], fluxoMinhaNota:["GET","fluxo/minha-nota"], contato:["POST","fluxo/contato"],
+    fluxoContatar:["POST","fluxo/pedidos/:id/contatos"], catalogo:["GET","catalogo/pet_shops"], catalogoCidades:["GET","catalogo/cidades"], catalogoAvaliacoes:["GET","catalogo/pet_shops/:id/avaliacoes"], fotos:["GET","fotos"],
     chatConversas:["GET","chat/conversas"], chatNaoLidas:["GET","chat/nao-lidas"], chatAbrir:["GET","chat/pedidos/:pedido/lojas/:loja"], chatEnviar:["POST","chat/pedidos/:pedido/lojas/:loja/mensagens"],
     avisos:["GET","notificacoes"], avisosNaoLidos:["GET","notificacoes/nao-lidas"], avisoLido:["POST","notificacoes/:id/lida"], avisosLidos:["POST","notificacoes/lidas"]
   },
@@ -377,6 +377,21 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       await img.decode().catch(() => {});
       el.replaceChildren(img); el.classList.add("img-pronta");
     });
+  }
+  // Avaliações de uma loja (resumo com barras por nota + lista com comentários e respostas). Usado no catálogo.
+  function avaliacoesHtml(d) {
+    const estrelas = (n) => `<span class="estrelas-nota" role="img" aria-label="Nota ${n} de 5">${[1, 2, 3, 4, 5].map(k => icone("estrela", k <= n ? "ic-preenchido" : "ic-preenchido vazia")).join("")}</span>`;
+    const dia = (iso) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+    if (!d.total) return '<p class="dica">Esta loja ainda não recebeu avaliações.</p>';
+    const barras = Object.entries(d.notas).sort((a, b) => b[0] - a[0]).map(([n, q]) => `<li><span>${n}</span>${icone("estrela", "ic-preenchido")}<span class="barra-nota" aria-hidden="true"><span style="width:${Math.round(q * 100 / d.total)}%"></span></span><span class="barra-qtd">${q}</span></li>`).join("");
+    const itens = d.avaliacoes.map(a => `<li class="avaliacao-item">
+        <div class="avaliacao-topo">${estrelas(a.nota)}<strong>${esc(a.autor)}</strong><time datetime="${esc(a.data)}">${esc(dia(a.data))}</time></div>
+        ${a.servicos ? `<small class="avaliacao-servicos">${esc(a.servicos)}</small>` : ""}
+        ${a.comentario ? `<p>${esc(a.comentario)}</p>` : ""}
+        ${a.resposta ? `<div class="resposta-loja"><strong>Resposta da loja</strong><p>${esc(a.resposta)}</p></div>` : ""}
+      </li>`).join("");
+    return `<div class="avaliacoes-resumo"><div class="avaliacoes-media"><strong>${esc(d.media.toFixed(1).replace(".", ","))}</strong>${estrelas(Math.round(d.media))}<span>${d.total} ${d.total === 1 ? "avaliação" : "avaliações"}</span></div><ul class="avaliacoes-barras" aria-label="Quantidade por nota">${barras}</ul></div>
+      <ul class="avaliacoes-lista-itens">${itens}</ul>${d.total > d.avaliacoes.length ? `<p class="dica">Mostrando as ${d.avaliacoes.length} mais recentes.</p>` : ""}`;
   }
   // Visualizador ampliado (um <dialog> só para o site todo). Esc e o botão fecham; o foco volta para a miniatura.
   function abrirVisualizador(src, alt = "") {
@@ -1166,8 +1181,8 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     if (btnAvisos && painelAvisos) {
       const listaAvisos = document.getElementById("lista-avisos");
       const todas = document.getElementById("avisos-todas");
-      const iconeAviso = { NOVA_PROPOSTA: "documento", PROPOSTA_ACEITA: "check", PROPOSTA_RECUSADA: "pedidos", OUTRA_ESCOLHIDA: "pedidos", PEDIDO_CANCELADO: "pedidos", CLIENTE_CHAMOU: "catalogo", SERVICO_CONCLUIDO: "check", NOVA_AVALIACAO: "estrela", CONTRAPROPOSTA: "conversa", CONTRAPROPOSTA_ACEITA: "check", CONTRAPROPOSTA_RECUSADA: "documento", CONTRAPROPOSTA_EXPIRADA: "relogio", FOTOS_ATENDIMENTO: "imagem" };
-      const tomAviso = { PROPOSTA_ACEITA: "ok", SERVICO_CONCLUIDO: "ok", NOVA_AVALIACAO: "ouro", PROPOSTA_RECUSADA: "neutro", OUTRA_ESCOLHIDA: "neutro", PEDIDO_CANCELADO: "neutro", CONTRAPROPOSTA_ACEITA: "ok", CONTRAPROPOSTA: "ouro", CONTRAPROPOSTA_EXPIRADA: "neutro", FOTOS_ATENDIMENTO: "ok" };
+      const iconeAviso = { NOVA_PROPOSTA: "documento", PROPOSTA_ACEITA: "check", PROPOSTA_RECUSADA: "pedidos", OUTRA_ESCOLHIDA: "pedidos", PEDIDO_CANCELADO: "pedidos", CLIENTE_CHAMOU: "catalogo", SERVICO_CONCLUIDO: "check", NOVA_AVALIACAO: "estrela", CONTRAPROPOSTA: "conversa", CONTRAPROPOSTA_ACEITA: "check", CONTRAPROPOSTA_RECUSADA: "documento", CONTRAPROPOSTA_EXPIRADA: "relogio", FOTOS_ATENDIMENTO: "imagem", AVALIACAO_RESPONDIDA: "conversa" };
+      const tomAviso = { PROPOSTA_ACEITA: "ok", SERVICO_CONCLUIDO: "ok", NOVA_AVALIACAO: "ouro", PROPOSTA_RECUSADA: "neutro", OUTRA_ESCOLHIDA: "neutro", PEDIDO_CANCELADO: "neutro", CONTRAPROPOSTA_ACEITA: "ok", CONTRAPROPOSTA: "ouro", CONTRAPROPOSTA_EXPIRADA: "neutro", FOTOS_ATENDIMENTO: "ok", AVALIACAO_RESPONDIDA: "ouro" };
       const quando = (iso) => {
         const min = Math.round((Date.now() - new Date(iso)) / 60000);
         if (min < 1) return "agora";
@@ -1600,14 +1615,32 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if(!porPet.size)return '<p class="dica">Pedido antigo sem itens identificados.</p>';
       return `<ul class="itens-pedido">${[...porPet].map(([pet,xs])=>`<li class="item-pedido"><strong>${esc(pet)}</strong>${xs.map(i=>`<span class="tag-servico">${esc(i.servico)}</span>${i.concluido?`<span class="item-feito">${icone("check")}Concluído</span>`:concluir?`<span class="item-acao">${botao("fluxoItem",p.id,"Concluir "+i.servico.toLowerCase(),`data-item="${esc(i.id)}"`,"borda btn-pequeno")}</span>`:""}`).join("")}</li>`).join("")}</ul>`;
     };
-    const infos=p=>`<ul class="info-linhas"><li class="info-linha">${icone("calendario")}<span>Data desejada: <strong>${esc(data(p.agendamento))}</strong></span></li>${p.observacoes?`<li class="info-linha">${icone("conversa")}<span>${esc(p.observacoes)}</span></li>`:""}${p.levatraz?`<li class="info-linha">${icone("carro")}<span><strong>Leva e traz</strong> solicitado pelo tutor</span></li>`:""}<li class="info-linha">${icone("relogio")}<span>Criado em ${esc(data(p.datacri))}</span></li></ul>`;
+    // Reputação do cliente (só nas telas do pet shop): média das notas que os pet shops deram a ele.
+    const notaTexto=n=>Number(n).toFixed(1).replace(".",",");
+    const clienteInfo=p=>p.tutor?`<li class="info-linha info-cliente">${icone("perfil")}<span>Cliente: <strong>${esc(p.tutor.nome)}</strong> · ${p.tutor.avaliacoes?`<span class="nota-cliente">${icone("estrela","ic-preenchido")}${esc(notaTexto(p.tutor.media))}</span> (${p.tutor.avaliacoes} ${p.tutor.avaliacoes===1?"avaliação":"avaliações"} de pet shops)`:"ainda sem avaliações de pet shops"}</span></li>`:"";
+    const infos=p=>`<ul class="info-linhas">${clienteInfo(p)}<li class="info-linha">${icone("calendario")}<span>Data desejada: <strong>${esc(data(p.agendamento))}</strong></span></li>${p.observacoes?`<li class="info-linha">${icone("conversa")}<span>${esc(p.observacoes)}</span></li>`:""}${p.levatraz?`<li class="info-linha">${icone("carro")}<span><strong>Leva e traz</strong> solicitado pelo tutor</span></li>`:""}<li class="info-linha">${icone("relogio")}<span>Criado em ${esc(data(p.datacri))}</span></li></ul>`;
     const topoPedido=(p,extra="")=>`<span class="pedido-ic" aria-hidden="true">${icone("pedidos")}</span><span class="pedido-resumo"><strong>${esc(servicosDoPedido(p))}</strong><small>Pedido #PN-${esc(p.id)} · ${esc(data(p.agendamento))}</small></span><span class="pedido-lado">${selo(p)}${extra}</span>`;
     // Leva à conversa do pedido com aquela loja; o número de não lidas entra depois (marcarNaoLidas).
     const linkChat=(pedido,loja,texto="Conversar")=>`<a class="btn btn-borda btn-pequeno link-chat" href="mensagens.html?pedido=${encodeURIComponent(pedido)}&loja=${encodeURIComponent(loja)}" data-chat="${esc(pedido)}-${esc(loja)}">${icone("conversa")}${esc(texto)}</a>`;
     const endereco=o=>[o.endereco,o.cidade,o.uf,o.cep].filter(Boolean).join(" · ")||"Endereço não informado";
     const corLoja=id=>"cor-"+(Math.abs([...String(id)].reduce((a,c)=>a*31+c.charCodeAt(0),7))%4);
     const estadoOferta=o=>o.aceita?'<span class="selo verde">Aceita</span>':o.pendente&&o.negociacao==="PENDENTE"?'<span class="selo violeta">Aguardando a loja</span>':o.pendente?'<span class="selo laranja">Aguardando você</span>':'<span class="selo vermelho">Encerrada</span>';
-    const formAvaliar=p=>`<form class="form-avaliacao" data-avaliar="${esc(p.id)}"><p>Como foi o atendimento?</p><fieldset class="escolha-nota"><legend class="sr-only">Nota de 1 a 5</legend>${[5,4,3,2,1].map(n=>`<input type="radio" name="nota" id="nota-${esc(p.id)}-${n}" value="${n}" required><label for="nota-${esc(p.id)}-${n}" title="${n} de 5">${icone("estrela")}<span class="sr-only">${n} de 5</span></label>`).join("")}</fieldset><label for="coment-${esc(p.id)}">Comentário (opcional)</label><textarea id="coment-${esc(p.id)}" name="comentario" maxlength="300" rows="2"></textarea><button class="btn btn-ouro btn-pequeno" type="submit">Enviar avaliação</button></form>`;
+    // ---------- Avaliações (tutor avalia a loja, a loja responde e avalia o cliente; prazo de 30 dias) ----------
+    const escolhaNota=(id,legenda)=>`<fieldset class="escolha-nota"><legend class="sr-only">${legenda}</legend>${[5,4,3,2,1].map(n=>`<input type="radio" name="nota" id="${id}-${n}" value="${n}" required><label for="${id}-${n}" title="${n} de 5">${icone("estrela")}<span class="sr-only">${n} de 5</span></label>`).join("")}</fieldset>`;
+    const prazoAvaliar=p=>p.avaliarate?new Date(p.avaliarate).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}):"";
+    const formAvaliar=p=>`<form class="form-avaliacao" data-avaliar="${esc(p.id)}"><p>Como foi o atendimento?</p>${escolhaNota("nota-"+esc(p.id),"Nota de 1 a 5")}<label for="coment-${esc(p.id)}">Comentário (opcional)</label><textarea id="coment-${esc(p.id)}" name="comentario" maxlength="300" rows="2"></textarea><p class="dica">A avaliação aparece no catálogo e pode ser feita até ${esc(prazoAvaliar(p))}.</p><button class="btn btn-ouro btn-pequeno" type="submit">Enviar avaliação</button></form>`;
+    const respostaLoja=(o,titulo)=>o.resposta?`<div class="resposta-loja"><strong>${esc(titulo)}</strong><p>${esc(o.resposta)}</p></div>`:"";
+    const avaliacaoFeita=(o,rotulo,tituloResposta)=>`<div class="avaliacao-feita"><span>${rotulo} ${estrelasSvg(o.nota)}</span>${o.comentario?`<span>"${esc(o.comentario)}"</span>`:""}${respostaLoja(o,tituloResposta)}</div>`;
+    // Tutor: avaliação feita (com a resposta da loja), formulário dentro do prazo ou aviso de prazo encerrado.
+    const avaliacaoTutor=(p,o)=>o.nota!=null?avaliacaoFeita(o,"Sua avaliação:","Resposta de "+o.loja):p.podeavaliar?formAvaliar(p):'<p class="dica">O prazo de 30 dias para avaliar este atendimento terminou.</p>';
+    // Pet shop: a avaliação recebida com a resposta pública, e a nota que a loja dá ao cliente.
+    const formResposta=(p,o)=>{
+      const form=`<form class="form-resposta" data-responder="${esc(p.id)}"><label for="resp-${esc(p.id)}">${o.resposta?"Editar sua resposta":"Responder publicamente"}</label><textarea id="resp-${esc(p.id)}" name="texto" maxlength="500" rows="2" required>${esc(o.resposta||"")}</textarea><p class="dica">A resposta aparece junto da avaliação no catálogo.</p><button class="btn btn-borda btn-pequeno" type="submit">${o.resposta?"Salvar resposta":"Publicar resposta"}</button></form>`;
+      return o.resposta?`<details class="editar-resposta"><summary>Editar resposta</summary>${form}</details>`:form;
+    };
+    const notaDoCliente=(p,o)=>o.tutornota!=null?`<p class="info-linha nota-dada">${icone("check")}<span>Você avaliou o cliente com ${estrelasSvg(o.tutornota)}</span></p>`
+      :p.podeavaliar?`<form class="form-avaliacao form-avaliar-cliente" data-avaliar-tutor="${esc(p.id)}"><p>Como foi atender este cliente?</p>${escolhaNota("tutor-"+esc(p.id),"Nota do cliente de 1 a 5")}<p class="dica">Outros pet shops veem só a média do cliente; ele não vê a nota de cada loja. Disponível até ${esc(prazoAvaliar(p))}.</p><button class="btn btn-borda btn-pequeno" type="submit">Avaliar cliente</button></form>`:"";
+    const avaliacoesLoja=(p,o)=>`${o.nota!=null?avaliacaoFeita(o,"Avaliação do cliente:","Sua resposta")+formResposta(p,o):p.podeavaliar?'<p class="dica">O cliente ainda não avaliou este atendimento.</p>':""}${notaDoCliente(p,o)}`;
     // ---------- Fotos do atendimento ("como ficou") ----------
     const MAX_FOTOS=6;
     const galeriaFotos=(p,editavel=false)=>{
@@ -1651,7 +1684,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const aceitar=o.negociacao==="PENDENTE"?"":botao("fluxoAceitar",p.id,"Aceitar proposta",`data-oferta="${esc(o.id)}"`,"ouro btn-pequeno","check");
       return aceitar+botao("fluxoRecusar",p.id,"Recusar",`data-oferta="${esc(o.id)}"`,"borda btn-pequeno");
     };
-    const oferta=(p,o)=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(o.shopid)}" aria-hidden="true">${esc(iniciais(o.loja).slice(0,1))}</span><div class="proposta-topo"><strong>${esc(o.loja)}</strong>${estadoOferta(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}<p class="info-linha">${icone("local")}<span>${esc(endereco(o))}</span></p>${negociacao(o)}<div class="acoes">${acoesTutor(p,o)}${linkChat(p.id,o.shopid)}</div>${p.status==="ABERTO"&&o.pendente&&!o.aceita&&o.valor!=null&&!o.negociacao?formContra(p,o):""}${p.status==="CONCLUIDO"&&o.aceita?(o.nota!=null?`<div class="avaliacao-feita"><span>Sua avaliação: ${estrelasSvg(o.nota)}</span>${o.comentario?`<span>"${esc(o.comentario)}"</span>`:""}</div>`:formAvaliar(p)):""}</div></div>`;
+    const oferta=(p,o)=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(o.shopid)}" aria-hidden="true">${esc(iniciais(o.loja).slice(0,1))}</span><div class="proposta-topo"><strong>${esc(o.loja)}</strong>${estadoOferta(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}<p class="info-linha">${icone("local")}<span>${esc(endereco(o))}</span></p>${negociacao(o)}<div class="acoes">${acoesTutor(p,o)}${linkChat(p.id,o.shopid)}</div>${p.status==="ABERTO"&&o.pendente&&!o.aceita&&o.valor!=null&&!o.negociacao?formContra(p,o):""}${p.status==="CONCLUIDO"&&o.aceita?avaliacaoTutor(p,o):""}</div></div>`;
     const grupo=(titulo,ps,render,aberto=true)=>`<details class="grupo-det"${aberto?" open":""}><summary>${titulo} <span class="segmento-num">${ps.length}</span></summary><div class="lista-cartoes-grupo">${ps.map(render).join("")||'<p class="dica">Nenhum registro.</p>'}</div></details>`;
     // Abas segmentadas: mostra um grupo por vez.
     const abas=(id,grupos)=>{
@@ -1673,7 +1706,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const ps=estadoApi.pedidos;
       const render=p=>{
         const pendentes=p.status==="ABERTO"?p.ofertas.filter(o=>o.pendente&&!o.aceita).length:0;
-        const avaliar=p.status==="CONCLUIDO"&&p.ofertas.some(o=>o.aceita&&o.nota==null);
+        const avaliar=p.status==="CONCLUIDO"&&p.podeavaliar&&p.ofertas.some(o=>o.aceita&&o.nota==null);
         const aviso=pendentes?`<span class="selo laranja">${pendentes===1?"1 proposta":pendentes+" propostas"}</span>`:avaliar?'<span class="selo laranja">Avaliar</span>':"";
         return `<article data-ancora="${esc(p.id)}" class="card pedido-card"><details class="pedido-detalhes"${pendentes||avaliar?" open":""}><summary>${topoPedido(p,aviso+'<span class="seta-detalhes" aria-hidden="true"></span>')}</summary><div class="pedido-conteudo">
           ${infos(p)}
@@ -1725,7 +1758,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const ativos=registros.filter(p=>p.status==="EM_ANDAMENTO"&&aceito(p));
         const seloMinha=o=>o.aceita?'<span class="selo verde">Aceita</span>':o.pendente&&o.negociacao==="PENDENTE"?'<span class="selo laranja">Responda a contraproposta</span>':o.pendente?'<span class="selo laranja">Aguardando cliente</span>':'<span class="selo vermelho">Encerrada</span>';
         const responderContra=(p,o)=>p.status==="ABERTO"&&o.pendente&&o.negociacao==="PENDENTE"?botao("fluxoContraAceitar",p.id,`Aceitar ${reais(o.contravalor)}`,`data-oferta="${esc(o.id)}"`,"ouro btn-pequeno","check")+botao("fluxoContraRecusar",p.id,`Manter ${reais(o.valor)}`,`data-oferta="${esc(o.id)}"`,"borda btn-pequeno"):"";
-        const minhaOferta=p=>p.ofertas.filter(o=>String(o.shopid)===l.id).map(o=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(l.id)}" aria-hidden="true">${esc(iniciais(l.nome).slice(0,1))}</span><div class="proposta-topo"><strong>Sua proposta</strong>${seloMinha(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}${negociacao(o,true)}${o.nota!=null?`<div class="avaliacao-feita"><span>Avaliação do cliente: ${estrelasSvg(o.nota)}</span>${o.comentario?`<span>"${esc(o.comentario)}"</span>`:""}</div>`:""}<div class="acoes">${responderContra(p,o)}${linkChat(p.id,l.id,"Conversar com o cliente")}</div></div></div>`).join("");
+        const minhaOferta=p=>p.ofertas.filter(o=>String(o.shopid)===l.id).map(o=>`<div class="proposta${o.aceita?" aceita":""}"><span class="loja-avatar-p ${corLoja(l.id)}" aria-hidden="true">${esc(iniciais(l.nome).slice(0,1))}</span><div class="proposta-topo"><strong>Sua proposta</strong>${seloMinha(o)}</div><div class="proposta-corpo">${precoProposta(o)}${horarioProposta(o)}${o.descricao?`<p class="proposta-texto">${esc(o.descricao)}</p>`:""}${negociacao(o,true)}${p.status==="CONCLUIDO"&&o.aceita?avaliacoesLoja(p,o):""}<div class="acoes">${responderContra(p,o)}${linkChat(p.id,l.id,"Conversar com o cliente")}</div></div></div>`).join("");
         const render=p=>{const podeConcluir=p.status==="EM_ANDAMENTO"&&aceito(p);return `<article data-ancora="${esc(p.id)}" class="card pedido-card"><div class="pedido-topo">${topoPedido(p)}</div><div class="pedido-conteudo">${infos(p)}<div class="pedido-bloco"><h3>Pets e serviços</h3>${itens(p,podeConcluir)}</div>${aceito(p)&&["EM_ANDAMENTO","CONCLUIDO"].includes(p.status)?galeriaFotos(p,true):""}${minhaOferta(p)}${podeConcluir&&(p.itens||[]).filter(i=>!i.concluido).length>1?`<div class="pedido-acoes-finais">${botao("fluxoConcluir",p.id,"Concluir todos deste pedido","","ouro btn-pequeno","check")}</div>`:""}</div></article>`;};
         const aguardando=registros.filter(p=>p.status==="ABERTO"&&p.ofertas.some(o=>String(o.shopid)===l.id&&o.pendente));
         const concluidos=registros.filter(p=>p.status==="CONCLUIDO"&&aceito(p));
@@ -1796,6 +1829,8 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     lista.addEventListener("submit",async e=>{
       const f=e.target;e.preventDefault();
       if(f.hasAttribute("data-avaliar"))return executarApi("fluxoAvaliar",{id:f.dataset.avaliar},{nota:Number(f.elements.nota.value),comentario:f.elements.comentario.value},{msg,sucesso:"Avaliação registrada."});
+      if(f.hasAttribute("data-responder"))return executarApi("fluxoResponder",{id:f.dataset.responder},{texto:f.elements.texto.value},{msg,sucesso:"Resposta publicada."});
+      if(f.hasAttribute("data-avaliar-tutor"))return executarApi("fluxoAvaliarTutor",{id:f.dataset.avaliarTutor},{nota:Number(f.elements.nota.value)},{msg,sucesso:"Avaliação do cliente registrada."});
       if(f.hasAttribute("data-contra")){
         const valor=lerReais(f.elements.valor.value);
         if(Number.isNaN(valor)||valor<=0)return feedbackApi(msg,"Informe o valor da contraproposta, por exemplo 70,00.");
@@ -2419,6 +2454,12 @@ document.addEventListener("submit", e => e.preventDefault(), true);
 
 // ---------- Perfil da conta ----------
   if (pagina === "perfil") {
+    // Nota que os pet shops deram a este tutor: ele vê só a média e a quantidade.
+    if (API) chamar("fluxoMinhaNota").then((n) => {
+      const el = document.getElementById("perfil-nota"); if (!el || !n.avaliacoes) return;
+      el.innerHTML = `${icone("estrela", "ic-preenchido")}<strong>${esc(Number(n.media).toFixed(1).replace(".", ","))}</strong><span>com os pet shops (${n.avaliacoes} ${n.avaliacoes === 1 ? "avaliação" : "avaliações"})</span>`;
+      el.hidden = false;
+    }).catch(() => {});
     const form = document.getElementById("form-perfil");
     const msg = document.getElementById("mensagem");
     const resumo = document.getElementById("resumo-perfil");
@@ -3371,7 +3412,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
 
     function cartao(l) {
       const nota = l.avaliacoes > 0
-        ? `${icone("estrela", "ic-preenchido")}<strong>${l.avaliacao.toFixed(1).replace(".", ",")}</strong><span>(${l.avaliacoes} ${l.avaliacoes === 1 ? "avaliação" : "avaliações"})</span>`
+        ? `<button type="button" class="ver-avaliacoes" data-avaliacoes="${esc(l.id)}" data-loja="${esc(l.nome)}">${icone("estrela", "ic-preenchido")}<strong>${l.avaliacao.toFixed(1).replace(".", ",")}</strong><span>(${l.avaliacoes} ${l.avaliacoes === 1 ? "avaliação" : "avaliações"})</span></button>`
         : `${icone("estrela")}<span>Sem avaliações</span>`;
       const concluidos = `${l.concluidos} ${l.concluidos === 1 ? "pedido concluído" : "pedidos concluídos"}`;
       const endereco = [l.endereco, l.cidade && l.uf ? `${l.cidade}/${l.uf}` : l.cidade, l.cep ? "CEP " + cepTexto(l.cep) : ""].filter(Boolean).join(" · ");
@@ -3447,7 +3488,19 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       dlg.showModal();
     }
 
+    async function abrirAvaliacoes(id, nome) {
+      dlgTitulo.textContent = `Avaliações de ${nome}`;
+      dlgMsg.textContent = ""; dlgMsg.className = "msg";
+      dlgCorpo.innerHTML = '<p class="dica" aria-busy="true">Carregando avaliações…</p>';
+      dlgAcoes.innerHTML = '<button type="button" class="btn btn-borda" data-fechar>Fechar</button>';
+      dlg.showModal();
+      try { dlgCorpo.innerHTML = avaliacoesHtml(await chamar("catalogoAvaliacoes", { id })); }
+      catch (e) { dlgCorpo.innerHTML = ""; feedbackApi(dlgMsg, e.detalhe || e.message); }
+    }
+
     lista.addEventListener("click", e => {
+      const v = e.target.closest("button[data-avaliacoes]");
+      if (v) { abrirAvaliacoes(v.dataset.avaliacoes, v.dataset.loja); return; }
       const b = e.target.closest("button[data-contatar]"); if (!b) return;
       const loja = lojas.find(l => String(l.id) === b.dataset.contatar); if (loja) abrirContato(loja);
     });

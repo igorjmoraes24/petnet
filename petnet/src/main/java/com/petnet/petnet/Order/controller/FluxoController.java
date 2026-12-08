@@ -25,4 +25,7 @@ public class FluxoController {
     @PostMapping("/pedidos/{id}/itens/{item}/concluir") @ResponseStatus(HttpStatus.NO_CONTENT) public void item(@PathVariable Long id,@PathVariable Long item){fluxo.concluir(id,item);}
     @PostMapping("/lojas/{id}/concluir") @ResponseStatus(HttpStatus.NO_CONTENT) public void lote(@PathVariable Long id){fluxo.concluirLoja(id);}
     @PostMapping("/pedidos/{id}/avaliar") @ResponseStatus(HttpStatus.NO_CONTENT) public void avaliar(@PathVariable Long id,@RequestBody FluxoService.Avaliacao r){fluxo.avaliar(id,r);}
+    @PostMapping("/pedidos/{id}/avaliacao/resposta") @ResponseStatus(HttpStatus.NO_CONTENT) public void responder(@PathVariable Long id,@RequestBody FluxoService.Resposta r){fluxo.responder(id,r);}
+    @PostMapping("/pedidos/{id}/avaliar-tutor") @ResponseStatus(HttpStatus.NO_CONTENT) public void avaliarTutor(@PathVariable Long id,@RequestBody FluxoService.NotaTutor r){fluxo.avaliarTutor(id,r);}
+    @GetMapping("/minha-nota") public Map<String,Object> minhaNota(){return fluxo.minhaNota();}
 }

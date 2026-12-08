@@ -885,3 +885,49 @@ main.pagina-chat{padding-top:clamp(16px,3vw,32px);padding-bottom:clamp(16px,3vw,
 .offline-mascote{width:120px;height:120px;border-radius:50%;border:3px solid var(--violeta,#7861FF);background:#fff;object-fit:cover}
 .offline h1{margin:6px 0 0;font-size:1.5rem;color:#fff}
 .offline p{margin:0 0 8px;overflow-wrap:anywhere;color:rgba(255,255,255,.78);line-height:1.55}
+
+/* ---------- Fase 4: avaliações ---------- */
+.ver-avaliacoes{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:-4px -6px;padding:4px 6px;border:0;border-radius:8px;background:none;font:inherit;color:inherit;cursor:pointer}
+.ver-avaliacoes:hover strong,.ver-avaliacoes:hover span{text-decoration:underline;text-underline-offset:3px}
+.ver-avaliacoes:focus-visible{outline:none;box-shadow:var(--foco)}
+.ver-avaliacoes .ic{width:16px;height:16px;color:#F2A900}
+.ver-avaliacoes span{color:var(--texto-3)}
+.resposta-loja{margin-top:6px;padding:10px 12px;border-left:3px solid var(--violeta);border-radius:0 var(--raio-p) var(--raio-p) 0;background:var(--violeta-suave);font-size:.88rem;color:var(--texto-2)}
+.resposta-loja strong{display:block;font-size:.8rem;color:var(--violeta-texto);margin-bottom:2px}
+.resposta-loja p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.form-resposta{display:grid;gap:6px;margin-top:10px}
+.form-resposta label{font-size:.88rem;font-weight:500}
+.form-resposta textarea{margin:0}
+.form-resposta .dica{margin:0}
+.form-resposta button{justify-self:start}
+.editar-resposta{margin-top:6px}
+.editar-resposta>summary{cursor:pointer;font-size:.86rem;font-weight:600;color:var(--violeta-texto);width:fit-content;padding:4px 0}
+.form-avaliar-cliente{margin-top:12px;padding-top:12px;border-top:1px dashed var(--borda)}
+.nota-dada{margin-top:10px}
+.nota-dada>.ic{color:var(--ok)}
+.info-cliente .nota-cliente{display:inline-flex;align-items:center;gap:3px;font-weight:600;color:var(--texto)}
+.info-cliente .nota-cliente .ic{width:15px;height:15px;color:#F2A900}
+.perfil-nota{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:6px;font-size:.86rem;color:var(--texto-2)}
+.perfil-nota .ic{width:16px;height:16px;color:#F2A900}
+.perfil-nota strong{color:var(--texto)}
+.avaliacoes-resumo{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;padding:14px 16px;border-radius:var(--raio);background:var(--superficie-2)}
+.avaliacoes-media{display:grid;justify-items:center;gap:4px;text-align:center}
+.avaliacoes-media strong{font-size:2.2rem;line-height:1;color:var(--texto)}
+.avaliacoes-media>span:last-child{font-size:.8rem;color:var(--texto-3)}
+.avaliacoes-barras{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.avaliacoes-barras li{display:grid;grid-template-columns:12px 14px 1fr 24px;align-items:center;gap:6px;font-size:.8rem;color:var(--texto-2)}
+.avaliacoes-barras .ic{width:13px;height:13px;color:#F2A900}
+.barra-nota{height:8px;border-radius:999px;background:var(--borda);overflow:hidden}
+.barra-nota span{display:block;height:100%;border-radius:inherit;background:#F2A900}
+.barra-qtd{text-align:right;font-variant-numeric:tabular-nums}
+.avaliacoes-lista-itens{list-style:none;margin:16px 0 0;padding:0;display:grid}
+.avaliacao-item{padding:14px 0;border-top:1px solid var(--borda)}
+.avaliacao-item:first-child{border-top:0;padding-top:4px}
+.avaliacao-topo{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.avaliacao-topo strong{font-size:.92rem}
+.avaliacao-topo time{margin-left:auto;font-size:.8rem;color:var(--texto-3)}
+.avaliacao-servicos{display:block;margin-top:2px;font-size:.78rem;color:var(--texto-3)}
+.avaliacao-item>p{margin:6px 0 0;font-size:.92rem;color:var(--texto-2);white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:420px){.avaliacoes-resumo{grid-template-columns:1fr}}
+.info-linha .estrelas-nota .ic{color:#F2A900;width:15px;height:15px}
+.info-linha .estrelas-nota .vazia{color:var(--borda-forte)}
