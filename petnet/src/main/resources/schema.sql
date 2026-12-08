@@ -257,6 +257,6 @@ CREATE INDEX IF NOT EXISTS mensagens_nao_lidas_idx  ON mensagens (conv_id) WHERE
 
 -- ---------- Dados iniciais: serviços (só insere os que ainda não existem) ----------
 INSERT INTO servicos (serv_nome)
-SELECT nome FROM (VALUES (1, 'Banho'), (2, 'Tosa'), (3, 'Passeio'), (4, 'Hospedagem')) AS s(ordem, nome)
+SELECT nome FROM (VALUES (1, 'Banho'), (2, 'Tosa'), (3, 'Passeio'), (4, 'Hospedagem'), (5, 'Veterinário 24h'), (6, 'Pet Sitter'), (7, 'Creche')) AS s(ordem, nome)
 WHERE NOT EXISTS (SELECT 1 FROM servicos x WHERE lower(x.serv_nome) = lower(s.nome))
 ORDER BY ordem;
