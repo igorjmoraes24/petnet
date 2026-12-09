@@ -416,6 +416,23 @@ body[data-pagina="login"]{background:var(--fundo)}
 .dialogo-contato h2{font-size:1.25rem;margin-bottom:8px}
 .dialogo-contato p{color:var(--texto-2);font-size:.92rem}
 .dialogo-contato .btn{margin-top:0}
+
+/* ---------- Modal (avisos e confirmações do sistema) ---------- */
+.modal{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100dvh - 32px);overflow:auto;width:calc(100% - 32px);max-width:420px;padding:28px 24px 22px;border:1px solid var(--borda);border-radius:var(--raio-xg);background:var(--superficie);color:var(--texto);box-shadow:var(--sombra-3)}
+.modal[open]{animation:abrir-dialogo .22s var(--ease)}
+.modal::backdrop{background:rgba(10,15,45,.55);backdrop-filter:blur(3px)}
+.modal-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;margin-bottom:16px;background:var(--violeta-suave);color:var(--violeta-texto)}
+.modal-ic .ic{width:24px;height:24px}
+.modal-perigo .modal-ic,.modal-erro .modal-ic{background:var(--erro-suave);color:var(--erro)}
+.modal-ok .modal-ic{background:var(--ok-suave);color:var(--ok)}
+.modal-aviso .modal-ic{background:#FFF4D6;color:var(--ouro-texto)}
+.modal h2{font-size:1.15rem;line-height:1.35;margin:0;text-wrap:balance}
+.modal p{margin:8px 0 0;color:var(--texto-2);font-size:.94rem;line-height:1.55}
+.modal-acoes{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.modal-acoes .btn{margin:0;min-width:112px}
+.btn-perigo-cheio{background:var(--erro);color:#fff;border-color:var(--erro)}
+.btn-perigo-cheio:hover{background:#951F18;border-color:#951F18;color:#fff}
+@media (max-width:480px){.modal{padding:24px 20px 20px}.modal-acoes{flex-direction:column-reverse}.modal-acoes .btn{width:100%}}
 .lista-opcoes-pedido{display:grid;gap:10px;margin-top:16px;max-height:46vh;overflow:auto;padding:2px}
 .opcao-pedido{display:flex;gap:12px;align-items:flex-start;margin:0;padding:14px;border:1.5px solid var(--borda);border-radius:var(--raio);cursor:pointer;font-weight:400;transition:border-color .15s,background-color .15s}
 .opcao-pedido:hover{border-color:var(--violeta-borda)}
@@ -549,6 +566,12 @@ body[data-pagina="login"]{background:var(--fundo)}
 .pedido-lado{display:flex;align-items:center;gap:12px;flex:none}
 .seta-detalhes{width:9px;height:9px;border-right:2px solid var(--violeta);border-bottom:2px solid var(--violeta);transform:rotate(45deg);transition:transform .25s var(--ease);flex:none;margin:0 4px}
 .pedido-detalhes[open]>summary .seta-detalhes{transform:rotate(225deg)}
+/* Celular: os selos descem para uma linha própria, alinhada ao título, e o título usa a largura toda. */
+@media (max-width:599.98px){
+  .pedido-detalhes>summary,.pedido-topo{flex-wrap:wrap;gap:8px 12px;padding:14px 16px}
+  .pedido-lado{flex:1 1 100%;flex-wrap:wrap;gap:6px 8px;padding-left:56px}
+  .pedido-lado .seta-detalhes{margin-left:auto}
+}
 .pedido-conteudo{display:grid;gap:16px;padding:16px 20px 20px;border-top:1px solid var(--borda)}
 .pedido-conteudo>*{margin:0}
 .pedido-bloco h3,.pedido-conteudo h3{font-size:.82rem;font-weight:600;color:var(--texto-3);margin-bottom:8px}

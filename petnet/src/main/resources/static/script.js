@@ -306,7 +306,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   }
   function feedbackApi(msg, texto, sucesso = false) {
     if (msg) { msg.className = "msg " + (sucesso ? "ok" : "erro"); msg.setAttribute("role","status"); msg.textContent = texto; }
-    else alert(texto);
+    else avisar(texto, sucesso ? "ok" : "erro");
   }
   function falhaFatal(e) {
     const area = document.querySelector("main") || document.body;
@@ -912,10 +912,10 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   }
 // Clique em "Remover": apaga o item da posição data-i
   function ligarRemover(el, chave, depois, pergunta) {
-    el.addEventListener("click", (e) => {
+    el.addEventListener("click", async (e) => {
       const b = e.target.closest(".rem");
       if (!b) return;
-      if (pergunta && !confirm(pergunta)) return;
+      if (pergunta && !(await perguntar(pergunta, { confirmar: "Remover", perigo: true }))) return;
       const v = ler(chave);
       v.splice(+b.dataset.i, 1);
       salvar(chave, v);
@@ -1143,7 +1143,8 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     dinheiro: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
     sino: '<path d="M6 9.5a6 6 0 0 1 12 0c0 4.5 1.8 6.5 2.5 7.5h-17c.7-1 2.5-3 2.5-7.5"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
     enviar: '<path d="M21 3 10.5 13.5"/><path d="m21 3-6.5 18-4-7.5L3 9.5z"/>',
-    documento: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>'
+    documento: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+    alerta: '<path d="M10.3 4.2 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5"/><path d="M12 17.2h.01"/>'
   };
   const iconeEspecie = (especie) => icone(especie === "Cachorro" ? "cachorro" : especie === "Gato" ? "gato" : especie === "Ave" ? "ave" : "pets");
   const idadePet = (nasc) => {
@@ -1157,6 +1158,60 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     return anos === 1 ? "1 ano" : `${anos} anos`;
   };
   const icone = (nome, classe = "") => `<svg class="ic${classe ? " " + classe : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONES[nome] || ""}</svg>`;
+
+// ---------- Modal do PetNet (substitui alert e confirm do navegador) ----------
+// Um pedido de cada vez: se dois chegam juntos, o segundo espera o primeiro fechar.
+  let filaModal = Promise.resolve();
+  function abrirModal({ titulo, texto = "", tom = "pergunta", confirmar = "OK", cancelar = null }) {
+    const mostrar = () => new Promise((resolver) => {
+      const dlg = document.createElement("dialog");
+      dlg.className = `modal modal-${tom}`;
+      dlg.setAttribute("aria-labelledby", "modal-titulo");
+      if (texto) dlg.setAttribute("aria-describedby", "modal-texto");
+      const ic = { pergunta: "ajuda", perigo: "alerta", ok: "check", erro: "alerta", aviso: "alerta" }[tom] || "ajuda";
+      dlg.innerHTML = `<span class="modal-ic">${icone(ic)}</span>
+        <h2 id="modal-titulo"></h2>${texto ? '<p id="modal-texto"></p>' : ""}
+        <div class="modal-acoes">${cancelar ? `<button type="button" class="btn btn-borda" data-r="0"></button>` : ""}<button type="button" class="btn ${tom === "perigo" ? "btn-perigo-cheio" : "btn-ouro"}" data-r="1"></button></div>`;
+      dlg.querySelector("h2").textContent = titulo;
+      if (texto) dlg.querySelector("p").textContent = texto;
+      dlg.querySelector('[data-r="1"]').textContent = confirmar;
+      if (cancelar) dlg.querySelector('[data-r="0"]').textContent = cancelar;
+      let resposta = false;
+      dlg.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-r]");
+        if (b) { resposta = b.dataset.r === "1"; dlg.close(); }
+        else if (e.target === dlg) dlg.close();
+      });
+      dlg.addEventListener("close", () => { dlg.remove(); resolver(cancelar ? resposta : true); });
+      document.body.append(dlg);
+      dlg.showModal();
+      (dlg.querySelector(tom === "perigo" && cancelar ? '[data-r="0"]' : '[data-r="1"]')).focus();
+    });
+    const vez = filaModal.then(mostrar);
+    filaModal = vez.catch(() => {});
+    return vez;
+  }
+  const perguntar = (titulo, { texto = "", confirmar = "Confirmar", cancelar = "Cancelar", perigo = false } = {}) =>
+    abrirModal({ titulo, texto, tom: perigo ? "perigo" : "pergunta", confirmar, cancelar });
+  const avisar = (texto, tom = "aviso") =>
+    abrirModal({ titulo: { ok: "Pronto!", erro: "Não foi possível concluir" }[tom] || "Atenção", texto, tom, confirmar: "Entendi" });
+  // Pergunta de cada botão de ação dos pedidos (data-acao); o rótulo do botão completa as que dependem de valor ou serviço.
+  function perguntaAcao(op, b) {
+    const rotulo = (b.dataset.confirmar || b.textContent).trim();
+    return {
+      fluxoAceitar: ["Aceitar esta proposta?", { texto: "O pet shop será avisado e o atendimento fica confirmado.", confirmar: "Aceitar proposta" }],
+      fluxoRecusar: ["Recusar esta proposta?", { texto: "O pet shop será avisado.", confirmar: "Recusar", perigo: true }],
+      fluxoCancelar: ["Cancelar este pedido?", { texto: "Os pet shops deixam de vê-lo, mas ele continua no seu histórico.", confirmar: "Cancelar pedido", cancelar: "Voltar", perigo: true }],
+      fluxoConcluir: ["Concluir todos os serviços deste pedido?", { texto: "O cliente será avisado.", confirmar: "Concluir" }],
+      fluxoLote: ["Concluir todos os serviços pendentes?", { confirmar: "Concluir" }],
+      fluxoItem: [`${rotulo}?`, { texto: "O cliente será avisado.", confirmar: "Concluir" }],
+      fluxoContraAceitar: [`${rotulo}?`, { texto: "Esse passa a ser o valor dos serviços.", confirmar: "Aceitar" }],
+      fluxoContraRecusar: [`${rotulo}?`, { texto: "O cliente será avisado de que o valor continua o mesmo.", confirmar: "Manter valor" }],
+      fluxoRecPausar: ["Pausar a repetição?", { texto: "Nenhum pedido novo é criado até você retomar.", confirmar: "Pausar" }],
+      fluxoRecRetomar: ["Retomar a repetição?", { texto: "O próximo pedido será criado automaticamente.", confirmar: "Retomar" }],
+      fluxoRecCancelar: ["Cancelar a repetição?", { texto: "Nenhum pedido novo será criado automaticamente.", confirmar: "Cancelar repetição", cancelar: "Voltar", perigo: true }]
+    }[op] || [`${rotulo}?`, {}];
+  }
   const iniciais = (nome) => (String(nome || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("") || "P").toUpperCase();
 
   const topo = document.getElementById("topo");
@@ -1251,7 +1306,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     menu.querySelector("button[data-modo]")?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
       try { await chamar("usuarioPerfil", {}, { perfil: b.dataset.modo }); location.href = "home.html"; }
-      catch (err) { b.disabled = false; alert(err.detalhe || err.message); }
+      catch (err) { b.disabled = false; avisar(err.detalhe || err.message, "erro"); }
     });
 
     // ----- Sino: central de notificações -----
@@ -1893,7 +1948,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const add=e.target.closest("[data-foto-add]");
       if(add){add.parentElement.querySelector("[data-foto-input]").click();return;}
       const rem=e.target.closest("[data-foto-remover]");if(!rem)return;
-      if(!confirm("Remover esta foto do atendimento?"))return;
+      if(!(await perguntar("Remover esta foto do atendimento?",{texto:"O cliente deixa de ver esta foto.",confirmar:"Remover",perigo:true})))return;
       try{await pedirFoto("DELETE",rem.dataset.fotoRemover);sessionStorage.setItem("petnet_api_aviso","Foto removida.");location.reload();}
       catch(er){feedbackApi(msg,er.detalhe||er.message);}
     });
@@ -1928,7 +1983,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     lista.addEventListener("click",async e=>{
       const b=e.target.closest("button[data-acao]");if(!b)return;
       const op=b.dataset.acao; if(!Object.hasOwn(PETNET_CONFIG.rotas,op))return;
-      if(!confirm((b.dataset.confirmar||b.textContent.trim())+"?"))return;
+      if(!(await perguntar(...perguntaAcao(op,b))))return;
       await executarApi(op,{id:b.dataset.id,oferta:b.dataset.oferta,item:b.dataset.item},undefined,{msg:msgPerto(b.parentElement,true),sucesso:"Pronto! Alteração salva."});
     });
     lista.addEventListener("submit",async e=>{
@@ -2136,10 +2191,10 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const pedido = pedidos.find((x) => x.id === botaoCancelar.dataset.id && x.dono === DONO);
         if (!pedido || pedidoCancelado(pedido)) return;
         if (pedidoJaConfirmado(pedido)) {
-          alert("Este pedido já foi confirmado. Não é possível cancelá-lo por aqui.");
+          avisar("Este pedido já foi confirmado. Não é possível cancelá-lo por aqui.");
           return;
         }
-        if (!confirm("Cancelar este pedido? Os pet shops deixam de vê-lo, mas ele continua no seu histórico.")) return;
+        if (!(await perguntar("Cancelar este pedido?", { texto: "Os pet shops deixam de vê-lo, mas ele continua no seu histórico.", confirmar: "Cancelar pedido", cancelar: "Voltar", perigo: true }))) return;
 
         pedido.cancelado = true;
         pedido.canceladoEm = new Date().toISOString();
@@ -2151,7 +2206,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           }
         });
         salvar("petnet_pedidos", pedidos);
-        alert("Pedido cancelado. Ele continua no seu histórico.");
+        avisar("Pedido cancelado. Ele continua no seu histórico.", "ok");
         desenhar();
         return;
       }
@@ -2164,18 +2219,18 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if (!p || !solicitacao || pedidoCancelado(p)) return;
 
       if (propostaDoProprioDono(p, solicitacao)) {
-        alert("Você não pode aceitar uma proposta do seu próprio pet shop.");
+        avisar("Você não pode aceitar uma proposta do seu próprio pet shop.");
         return;
       }
 
       if (b.dataset.a === "confirmar-solicitacao") {
         if (solicitacao.status !== "aguardando_cliente") return;
-        if (pedidoJaConfirmado(p)) { alert("Este pedido já foi confirmado."); desenhar(); return; }
+        if (pedidoJaConfirmado(p)) { avisar("Este pedido já foi confirmado."); desenhar(); return; }
         const shopAtual = ler("petnet_petshops").find(c => c.id === solicitacao.petshop);
-        if (!shopAtual || !petshopOfereceTodos(p, shopAtual) || !mesmaRegiao(enderecoDoPedido(p), shopAtual.endereco)) { alert("Este pet shop não está mais disponível para este pedido."); return; }
+        if (!shopAtual || !petshopOfereceTodos(p, shopAtual) || !mesmaRegiao(enderecoDoPedido(p), shopAtual.endereco)) { avisar("Este pet shop não está mais disponível para este pedido."); return; }
         const outraConfirmada = (p.solicitacoes || []).some((s) => s.id !== solicitacao.id && s.status === "confirmada");
         if (outraConfirmada) {
-          alert("Este pedido já foi confirmado com outro pet shop.");
+          avisar("Este pedido já foi confirmado com outro pet shop.");
           return;
         }
 
@@ -2190,11 +2245,11 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           s.status = "nao_selecionada";
         });
         salvar("petnet_pedidos", pedidos);
-        alert("Proposta aceita! O pet shop já foi avisado.");
+        avisar("Proposta aceita! O pet shop já foi avisado.", "ok");
         desenhar();
       } else if (b.dataset.a === "recusar-solicitacao") {
         if (solicitacao.status !== "aguardando_cliente") return;
-        if (!confirm("Recusar esta proposta?")) return;
+        if (!(await perguntar("Recusar esta proposta?", { texto: "O pet shop será avisado.", confirmar: "Recusar", perigo: true }))) return;
 
         solicitacao.status = "recusada_cliente";
         solicitacao.recusadaEm = new Date().toISOString();
@@ -2214,22 +2269,22 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const solicitacao = pedido && (pedido.solicitacoes || []).find((s) => s.petshop === petshopId && s.status === "confirmada");
       if (!pedido || !solicitacao) return;
       if (propostaDoProprioDono(pedido, solicitacao)) {
-        alert("Você não pode avaliar o seu próprio pet shop.");
+        avisar("Você não pode avaliar o seu próprio pet shop.");
         return;
       }
       const registros = aceitesDaSolicitacao(pedido, solicitacao.id);
       if (!registros.length || !registros.every((a) => a.concluido)) {
-        alert("Você poderá avaliar quando todos os serviços forem concluídos.");
+        avisar("Você poderá avaliar quando todos os serviços forem concluídos.");
         return;
       }
       const avaliacoes = ler("petnet_avaliacoes");
       if (avaliacoes.some((a) => a.pedido === pedidoId && a.petshop === petshopId && a.dono === DONO)) {
-        alert("Você já avaliou este atendimento.");
+        avisar("Você já avaliou este atendimento.");
         return;
       }
       const nota = Number(form.elements.nota.value);
       if (!Number.isInteger(nota) || nota < 1 || nota > 5) {
-        alert("Escolha uma nota de 1 a 5 estrelas.");
+        avisar("Escolha uma nota de 1 a 5 estrelas.");
         return;
       }
       const comentario = form.elements.comentario.value.trim();
@@ -2241,7 +2296,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         nota, comentario, data: new Date().toISOString()
       });
       salvar("petnet_avaliacoes", avaliacoes);
-      alert("Obrigado pela avaliação!");
+      avisar("Obrigado pela avaliação!", "ok");
       desenhar();
     });
     desenhar();
@@ -2330,14 +2385,14 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const pedidos = ler("petnet_pedidos");
         const p = pedidos.find((x) => x.id === b.dataset.id);
         if (!p || !c || pedidoCancelado(p)) return;
-        if (b.dataset.a === "solicitar" && pedidoJaConfirmado(p)) { alert("Este pedido já foi confirmado e não recebe novas propostas."); desenhar(); return; }
+        if (b.dataset.a === "solicitar" && pedidoJaConfirmado(p)) { avisar("Este pedido já foi confirmado e não recebe novas propostas."); desenhar(); return; }
         if (b.dataset.a === "solicitar" && !mesmaRegiao(enderecoDoPedido(p), c.endereco)) {
-          alert("Este pedido é de outra cidade. Você só pode enviar propostas para clientes da sua cidade.");
+          avisar("Este pedido é de outra cidade. Você só pode enviar propostas para clientes da sua cidade.");
           desenhar();
           return;
         }
         if (pedidoDoMesmoDonoDoPetShop(p, c)) {
-          alert("Este pedido é da sua própria conta. Você não pode enviar proposta para ele.");
+          avisar("Este pedido é da sua própria conta. Você não pode enviar proposta para ele.");
           desenhar();
           return;
         }
@@ -2351,11 +2406,11 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           return;
         } else if (b.dataset.a === "solicitar") {
           if (!petshopOfereceTodos(p, c)) {
-            alert("Para enviar proposta, seu pet shop precisa oferecer todos os serviços do pedido.");
+            avisar("Para enviar proposta, seu pet shop precisa oferecer todos os serviços do pedido.");
             return;
           }
           if (temPropostaDoPetShop(p, c.id)) {
-            alert("Você já enviou uma proposta para este pedido.");
+            avisar("Você já enviou uma proposta para este pedido.");
             return;
           }
 
@@ -2519,7 +2574,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
             desenhar();
             return;
           }
-          if (!confirm(`Marcar ${pendentes.length} serviços ${filtros.size ? "do filtro atual" : "pendentes"} de ${c.nome} como concluídos?`)) return;
+          if (!(await perguntar(`Marcar ${pendentes.length} serviços ${filtros.size ? "do filtro atual" : "pendentes"} de ${c.nome} como concluídos?`, { confirmar: "Concluir" }))) return;
 
           const concluidoEm = new Date().toISOString();
           pendentes.forEach(({ a }) => {
@@ -2527,7 +2582,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
             a.concluidoEm = concluidoEm;
           });
           salvar("petnet_pedidos", pedidos);
-          alert(`Pronto! ${pendentes.length} serviço(s) marcado(s) como concluído(s).`);
+          avisar(`${pendentes.length} serviço(s) marcado(s) como concluído(s).`, "ok");
           desenhar();
           return;
         }
@@ -2535,7 +2590,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const p = pedidos.find((x) => x.id === b.dataset.id);
         if (!p || pedidoCancelado(p)) return;
         if (pedidoDoMesmoDonoDoPetShop(p, c)) {
-          alert("Este pedido é da sua própria conta. Seu pet shop não pode atendê-lo.");
+          avisar("Este pedido é da sua própria conta. Seu pet shop não pode atendê-lo.");
           desenhar();
           return;
         }
@@ -2550,7 +2605,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           window.open(linkZap(p, c, [aceite]), "_blank", "noopener");
           return;
         }
-        if (!confirm(`Marcar ${aceite.petNome || "este pet"} · ${TIPOS[aceite.servico] || aceite.servico} como concluído?`)) return;
+        if (!(await perguntar(`Marcar ${aceite.petNome || "este pet"} · ${TIPOS[aceite.servico] || aceite.servico} como concluído?`, { confirmar: "Concluir" }))) return;
 
         aceite.concluido = true;
         aceite.concluidoEm = new Date().toISOString();
@@ -2626,7 +2681,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       finally { fotoInput.disabled = false; fotoRotulo.removeAttribute("aria-disabled"); }
     });
     fotoRemover.addEventListener("click", async () => {
-      if (!confirm("Remover sua foto de perfil?")) return;
+      if (!(await perguntar("Remover sua foto de perfil?", { confirmar: "Remover", perigo: true }))) return;
       fotoRemover.disabled = true;
       try {
         await removerFoto("users/me/foto");
@@ -2960,7 +3015,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
 
     lista.addEventListener("click", async e => {
       const b = e.target.closest(".rem");
-      if (!b || !confirm(API ? "Remover este pet? Pets com histórico de pedidos não podem ser excluídos." : "Remover este pet? Os pedidos já enviados continuam com os dados dele.")) return;
+      if (!b || !(await perguntar("Remover este pet?", { texto: API ? "Pets com histórico de pedidos não podem ser excluídos." : "Os pedidos já enviados continuam com os dados dele.", confirmar: "Remover", perigo: true }))) return;
       if (API) return executarApi("petRemover", {id:b.dataset.id}, undefined, {sucesso:"Pet removido."});
       salvar("petnet_pets", ler("petnet_pets").filter(p => !(p.id === b.dataset.id && p.dono === DONO)));
       desenhar();
@@ -3228,7 +3283,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         (formExcluir || formEditar).elements.senha.value = "";
         return;
       }
-      if (!confirm(API ? "Excluir este pet shop? Essa ação não pode ser desfeita." : "Tem certeza de que deseja excluir este pet shop? O histórico de pedidos e avaliações será preservado, mas o estabelecimento deixará de aparecer na sua conta.")) return;
+      if (!(await perguntar("Excluir este pet shop?", { texto: API ? "Essa ação não pode ser desfeita." : "O histórico de pedidos e avaliações será preservado, mas o estabelecimento deixará de aparecer na sua conta.", confirmar: "Excluir", perigo: true }))) return;
 
       if(API) {try {return await executarApi("shopRemover",{id},undefined,{msg:feedback,senhaConfirmacao:senha,sucesso:"Pet shop excluído."});}catch(e){feedbackApi(feedback,e.message);return;}}
       casas.splice(indice, 1);
