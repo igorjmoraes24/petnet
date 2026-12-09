@@ -48,14 +48,14 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   function limparSessao() { sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(USER_KEY); }
   function idJava(v) {
     const n = Number(v);
-    if (!/^\d+$/.test(String(v)) || !Number.isSafeInteger(n) || n <= 0) throw new ErroApi(0,"ID inválido para o contrato Long do Java.");
+    if (!/^\d+$/.test(String(v)) || !Number.isSafeInteger(n) || n <= 0) throw new ErroApi(0,"Não encontramos esse registro. Atualize a página e tente de novo.");
     return n;
   }
-  function listaJava(v) { if (!Array.isArray(v)) throw new ErroApi(0,"O servidor não retornou uma lista JSON."); return v; }
-  function limitar(v, n, nome) { const t=String(v??"").trim(); if(t.length>n) throw new ErroApi(0,`${nome}: limite de ${n} caracteres no banco.`); return t; }
+  function listaJava(v) { if (!Array.isArray(v)) throw new ErroApi(0,"Não foi possível carregar os dados. Atualize a página."); return v; }
+  function limitar(v, n, nome) { const t=String(v??"").trim(); if(t.length>n) throw new ErroApi(0,`${nome}: use no máximo ${n} caracteres.`); return t; }
   const digitos = v => String(v??"").replace(/\D/g, "");
   function dadosLogin(r) {
-    if (typeof r?.token !== "string" || !r.token) throw new ErroApi(0,"O Java não retornou token JWT.");
+    if (typeof r?.token !== "string" || !r.token) throw new ErroApi(0,"Não foi possível entrar agora. Tente de novo.");
     const id=String(idJava(r.userId)); sessionStorage.setItem(TOKEN_KEY,r.token); sessionStorage.setItem(USER_KEY,id); return id;
   }
   function tokenExpirado() {
@@ -70,7 +70,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     constructor(status, texto) { super(texto); this.status = status; }
   }
   function mensagemApi(status) {
-    return ({400:"Dados rejeitados pelo servidor. Confira os campos.",401:"Autenticação necessária ou inválida. Entre novamente.",403:"Acesso negado (403). Verifique o JWT, o ID da conta e a origem CORS autorizada pelo Java. Se necessário, saia e entre novamente.",404:"Rota ou registro não encontrado (404). Confira o contrato da API.",405:"Método HTTP não aceito (405). Confira PUT, PATCH, POST ou DELETE no Java.",409:"O servidor recusou a gravação por conflito de integridade dos dados.",412:"Registro alterado por outra operação (412). Atualize a página.",415:"Formato de dados não aceito (415). Confira o Content-Type.",422:"Dados inválidos (422). Confira os campos.",429:"Muitas solicitações. Tente novamente mais tarde."})[status] || `O servidor retornou HTTP ${status}.`;
+    return ({400:"Confira os dados informados e tente de novo.",401:"Sua sessão expirou. Entre novamente.",403:"Esta conta não tem permissão para fazer isso.",404:"Não encontramos o que você procurou. Pode ter sido removido.",409:"Não foi possível salvar: esses dados já estão em uso ou têm registros ligados a eles.",412:"Isso foi alterado em outra tela. Atualize a página.",413:"O arquivo é grande demais.",422:"Confira os dados informados e tente de novo.",429:"Muitas tentativas seguidas. Aguarde um pouco e tente de novo."})[status] || (status >= 500 ? "O PetNet está instável agora. Tente de novo em instantes." : "Não foi possível concluir. Tente de novo.");
   }
   function urlApi(rota, params = {}) {
     const raiz = new URL(PETNET_CONFIG.baseURL, location.href);
@@ -134,23 +134,24 @@ document.addEventListener("submit", e => e.preventDefault(), true);
             orientacao = " O Java não informou a restrição exata. Confira a mensagem SQL e o nome da coluna/restrição no console do Spring. Se o problema for a data de nascimento, informe a data real no formulário, se conhecida.";
           }
         }
-        { const erro = new ErroApi(resposta.status, `${metodo} ${url.pathname} — HTTP ${resposta.status}. ${mensagemApi(resposta.status)}${detalhe ? " " + detalhe : ""}${orientacao}`); erro.detalhe = detalhe; throw erro; }
+        console.warn(`[PetNet] ${metodo} ${url.pathname} — HTTP ${resposta.status}`, detalhe, orientacao);
+        { const erro = new ErroApi(resposta.status, detalhe || mensagemApi(resposta.status)); erro.detalhe = detalhe; throw erro; }
       }
       if (resposta.status === 204 || resposta.status === 205) return null;
       const texto = await resposta.text();
       if (!texto.trim()) return null;
-      if (!/\bjson\b/i.test(resposta.headers.get("content-type") || "")) throw new ErroApi(0,"A API devolveu um formato inesperado. Confira a rota e se o servidor está retornando uma página HTML de login.");
-      try { return JSON.parse(texto); } catch (_) { throw new ErroApi(0,"A resposta JSON do servidor é inválida."); }
+      if (!/\bjson\b/i.test(resposta.headers.get("content-type") || "")) throw new ErroApi(0,"Não foi possível ler a resposta. Atualize a página e tente de novo.");
+      try { return JSON.parse(texto); } catch (_) { throw new ErroApi(0,"Não foi possível ler a resposta. Atualize a página e tente de novo."); }
     } catch (e) {
       if (e instanceof ErroApi) throw e;
-      if (e.name === "AbortError") throw new ErroApi(0,"Tempo limite de comunicação. Antes de repetir uma gravação, confira se ela foi registrada.");
-      throw new ErroApi(0,"Falha de comunicação com a API. Verifique endereço, HTTPS, CORS e disponibilidade do servidor. Se era uma gravação, confira se foi registrada antes de repetir.");
+      if (e.name === "AbortError") throw new ErroApi(0,"A conexão demorou demais. Confira se a alteração foi salva antes de tentar de novo.");
+      throw new ErroApi(0,"Sem conexão com o PetNet. Confira sua internet e tente de novo.");
     } finally { clearTimeout(timer); }
   }
 // Adaptadores explícitos para as entidades (não enviam chaves do LocalStorage).
   async function chamar(op, params = {}, dados) {
     const rota=PETNET_CONFIG.rotas[op];
-    if (!rota) throw new ErroApi(0,"Esta funcionalidade ainda não existe na API Java enviada. Nenhuma alteração foi gravada.");
+    if (!rota) throw new ErroApi(0,"Esta função ainda não está disponível.");
     return requisitar(rota[0],rota[1],params,dados,op);
   }
   function usuarioJava(u) { return {id:String(idJava(u.id)),nome:u.nome??"",email:u.email??"",telefone:u.phone??"",endereco:{logradouro:u.endereco??""},perfil:u.perfil==="PET_SHOP"?"PET_SHOP":"TUTOR",lojista:(u.papeis||[]).includes("LOJISTA")}; }
@@ -294,6 +295,15 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   }
   function enderecoApiValido(e, loja=false) { return !!e?.logradouro?.trim() && e.logradouro.trim().length<=255 && (!loja || (digitos(e.cep).length===8 && !!e.cidade?.trim() && ufValida(e.uf))); }
   function avisoPagina(t) { const p=document.createElement("p"); p.className="card dica"; p.textContent=t; document.querySelector("main")?.append(p); }
+  // Mensagem logo abaixo do formulário ou botão usado, em vez do topo da página.
+  function msgPerto(el, depois = false) {
+    if (!el) return null;
+    const ja = depois ? (el.nextElementSibling?.matches("[data-msg-local]") ? el.nextElementSibling : null) : el.querySelector(":scope > [data-msg-local]");
+    if (ja) return ja;
+    const m = document.createElement("p"); m.className = "msg"; m.dataset.msgLocal = ""; m.setAttribute("aria-live", "polite");
+    depois ? el.after(m) : el.append(m);
+    return m;
+  }
   function feedbackApi(msg, texto, sucesso = false) {
     if (msg) { msg.className = "msg " + (sucesso ? "ok" : "erro"); msg.setAttribute("role","status"); msg.textContent = texto; }
     else alert(texto);
@@ -309,12 +319,12 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   }
 // Só confirma sucesso após resposta 2xx. Nunca repete automaticamente gravações.
 // Recarregar consulta novamente o servidor; não atualiza uma cópia local como se fosse persistência.
-  async function executarApi(op, params, dados, {msg=null, sucesso="Alteração registrada no servidor.", destino=null, recarregar=true, depois=null, senhaConfirmacao=null} = {}) {
+  async function executarApi(op, params, dados, {msg=null, sucesso="Pronto! Alteração salva.", destino=null, recarregar=true, depois=null, senhaConfirmacao=null} = {}) {
     if (ocupado) return false;
     ocupado = true;
     const controles = [...document.querySelectorAll('button:not([disabled]), input[type="submit"]:not([disabled])')];
     controles.forEach(b=>b.disabled=true);
-    if (msg) { msg.className="msg"; msg.textContent="Comunicando com o servidor…"; }
+    if (msg) { msg.className="msg"; msg.textContent="Enviando…"; }
     try {
       if(senhaConfirmacao!==null) await confirmarSenha(senhaConfirmacao);
       const resposta = await chamar(op, params, dados);
@@ -327,7 +337,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       else if (recarregar) location.reload();
       return true;
     } catch(e) {
-      feedbackApi(msg, e instanceof ErroApi ? e.message : "Não foi possível concluir a comunicação com o servidor.");
+      feedbackApi(msg, e instanceof ErroApi ? e.message : "Não foi possível concluir agora. Tente de novo.");
       if (e.status === 401 && !["login","cadastro"].includes(op) && tokenExpirado()) limparSessao();
       return false;
     } finally { controles.forEach(b=>b.disabled=false); ocupado=false; }
@@ -389,7 +399,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
   async function pedirFoto(metodo, rota, body) {
     let r;
     try { r = await fetch(urlApi(rota), { method: metodo, body, headers: { ...cabecalhoToken(), Accept: "application/json" }, credentials: "omit", redirect: "error" }); }
-    catch (_) { throw new ErroApi(0, "Falha de comunicação com o servidor ao enviar a foto."); }
+    catch (_) { throw new ErroApi(0, "Não foi possível enviar a foto. Confira sua internet e tente de novo."); }
     if (!r.ok && !(metodo === "DELETE" && r.status === 404)) {
       let detalhe = ""; try { detalhe = (await r.json()).detail || ""; } catch (_) {}
       throw new ErroApi(r.status, detalhe || mensagemApi(r.status));
@@ -1542,12 +1552,14 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     const conta = contaAtual();
     const campoData = document.getElementById("data");
     const campoHora = document.getElementById("hora");
+    // Limites da data só na carga: regravar min/max enquanto a pessoa digita faz o navegador redesenhar o campo.
+    // O max (1 ano) também limita o ano a 4 dígitos.
+    { const hoje = new Date(); const limite = new Date(hoje); limite.setFullYear(hoje.getFullYear() + 1); campoData.min = dataLocal(hoje); campoData.max = dataLocal(limite); }
     const atualizarLimites = () => {
       const agora = new Date();
-      campoData.min = dataLocal(agora);
-      campoHora.min = campoData.value === campoData.min ? `${String(agora.getHours()).padStart(2,"0")}:${String(agora.getMinutes()).padStart(2,"0")}` : "";
+      const min = campoData.value === dataLocal(agora) ? `${String(agora.getHours()).padStart(2,"0")}:${String(agora.getMinutes()).padStart(2,"0")}` : "";
+      if (campoHora.min !== min) campoHora.min = min;
     };
-    campoData.addEventListener("change", atualizarLimites);
     campoHora.addEventListener("focus", atualizarLimites);
     atualizarLimites();
     if(API) {
@@ -1562,7 +1574,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           : `Antes de enviar um pedido, complete seu nome, WhatsApp e endereço no <a href="perfil.html"><u>Perfil</u></a>. O endereço é necessário para encontrar pet shops da sua região.`;
     }
 
-    if(API && resumoContato) resumoContato.textContent="Pet shops recebem o pedido e enviam propostas. Os detalhes são combinados pelo WhatsApp.";
+    if(API && resumoContato) resumoContato.textContent="Os pet shops da sua região recebem o pedido e enviam propostas. Os detalhes vocês combinam pelo chat.";
     // Vindo do catálogo (?shop=ID): ao enviar, o pedido já chama essa loja pelo WhatsApp.
     let lojaAlvo = null;
     const shopParam = new URLSearchParams(location.search).get("shop");
@@ -1576,7 +1588,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
     if (lojaAlvo) {
       const atende = lojaAlvo.servicos.map(s => s.nome).join(", ") || "nenhum serviço ativo";
       const aviso = document.createElement("div"); aviso.className = "card dica pedido-loja-alvo";
-      aviso.innerHTML = `${icone("catalogo")}<p>Este pedido será enviado para <strong>${esc(lojaAlvo.nome)}</strong> pelo WhatsApp. A loja atende: ${esc(atende)}. Os outros serviços ficam desativados.</p>`;
+      aviso.innerHTML = `${icone("catalogo")}<p>Este pedido será enviado para <strong>${esc(lojaAlvo.nome)}</strong>. A loja atende: ${esc(atende)}. Os outros serviços ficam desativados.</p>`;
       form.before(aviso);
       form.querySelector('button[type="submit"]').textContent = `Enviar pedido e chamar ${lojaAlvo.nome}`;
     }
@@ -1584,7 +1596,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       form.hidden = true;
       document.getElementById("sem-pets").hidden = false;
     } else {
-      if(API && !Object.keys(TIPOS).length) {form.hidden=true;avisoPagina("Nenhum serviço disponível no banco de dados. O catálogo precisa estar cadastrado no servidor.");}
+      if(API && !Object.keys(TIPOS).length) {form.hidden=true;avisoPagina("Ainda não há serviços cadastrados. Tente de novo mais tarde.");}
       // um bloco por pet: marcou o pet, aparecem os serviços dele
       blocos.innerHTML = pets.map((p) => `<div class="card pet-bloco">
       <label class="pet-escolha"><input type="checkbox" class="usar" data-id="${esc(p.id)}" aria-label="Incluir ${esc(p.nome)} no pedido"><span class="pet-avatar p" aria-hidden="true" data-foto-pet="${esc(p.id)}">${iconeEspecie(p.especie)}</span><span><strong>${esc(p.nome)}</strong><small>${esc([p.especie, p.raca].filter(Boolean).join(" · "))}</small></span><span class="marca-escolha" aria-hidden="true">${icone("check")}</span></label>
@@ -1622,7 +1634,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         if(API) {
           if(!horarioValido(campoData.value,campoHora.value)){msg.textContent="Escolha uma data e horário atuais ou futuros.";return;}
           const dadosPedido={itens:itens.flatMap(i=>i.servicos.map(servicoId=>({petId:idJava(i.petId),servicoId:idJava(servicoId)}))),agendamento:campoData.value+"T"+campoHora.value+":00",observacoes:document.getElementById("obs").value.trim(),levaTraz:!!document.getElementById("leva-traz")?.checked};
-          if(!lojaAlvo){try {return await executarApi("fluxoCriar",{},dadosPedido,{msg,sucesso:"Pedido registrado no servidor.",destino:"meus-pedidos.html"});}catch(e){feedbackApi(msg,e.message);return;}}
+          if(!lojaAlvo){try {return await executarApi("fluxoCriar",{},dadosPedido,{msg,sucesso:"Pedido enviado! Avisaremos quando chegarem propostas.",destino:"meus-pedidos.html"});}catch(e){feedbackApi(msg,e.message);return;}}
           await executarApi("fluxoCriar",{},dadosPedido,{msg,sucesso:null,recarregar:false,depois:async r=>{
             const pedidoId=idJava(r?.id);
             form.hidden=true;
@@ -1766,7 +1778,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       return t?`<p class="negociacao ${n.toLowerCase()}">${icone(n==="PENDENTE"?"relogio":n==="ACEITA"?"check":"documento")}<span>${t}</span></p>`:"";
     };
     const formContra=(p,o)=>`<details class="contra-det"><summary>${icone("dinheiro")}Fazer contraproposta</summary>
-      <form class="form-contra" data-contra="${esc(p.id)}" data-oferta="${esc(o.id)}">
+      <form class="form-contra" data-contra="${esc(p.id)}" data-oferta="${esc(o.id)}" data-original="${esc(o.valor)}">
         <label for="contra-${esc(o.id)}">Quanto você quer pagar pelos serviços? (R$)</label>
         <div class="contra-linha"><input type="text" id="contra-${esc(o.id)}" name="valor" inputmode="decimal" placeholder="Menos que ${esc(reais(o.valor))}" required><button class="btn btn-borda btn-pequeno" type="submit">Enviar</button></div>
         <small class="dica">Só uma contraproposta por proposta. A loja tem 48 h para aceitar ou manter o valor${o.taxaleva!=null?"; a taxa de leva e traz não muda":""}.</small>
@@ -1832,7 +1844,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
             ${lojas.length>1?`<label for="shop-${esc(p.id)}">Enviar como</label><select id="shop-${esc(p.id)}" name="shop" required>${lojas.map(l=>`<option value="${esc(l.id)}" data-leva="${l.levaTraz?"1":""}" data-taxa="${esc(l.taxaLeva??0)}"${lojaChamada(p,l)?" selected":""}>${esc(l.nome)}</option>`).join("")}</select>`:`<input type="hidden" name="shop" value="${esc(lojas[0].id)}" data-leva="${lojas[0].levaTraz?"1":""}" data-taxa="${esc(lojas[0].taxaLeva??0)}">`}
             <div class="linha proposta-campos">
               <div><label for="valor-${esc(p.id)}">Valor dos serviços (R$)</label><input type="text" id="valor-${esc(p.id)}" name="valor" inputmode="decimal" placeholder="Ex.: 80,00" required></div>
-              <div><label for="horario-${esc(p.id)}">Data e hora do atendimento</label><input type="datetime-local" id="horario-${esc(p.id)}" name="horario" value="${esc(paraCampoDataHora(p.agendamento))}" min="${esc(paraCampoDataHora(new Date(Date.now()+5*60000).toISOString()))}" required></div>
+              <div><label for="horario-${esc(p.id)}">Data e hora do atendimento</label><input type="datetime-local" id="horario-${esc(p.id)}" name="horario" value="${esc(paraCampoDataHora(p.agendamento))}" min="${esc(paraCampoDataHora(new Date(Date.now()+5*60000).toISOString()))}" max="${esc(paraCampoDataHora(new Date(Date.now()+366*86400000).toISOString()))}" required></div>
             </div>
             <label for="desc-${esc(p.id)}">Observações (opcional)</label>
             <textarea id="desc-${esc(p.id)}" name="descricao" maxlength="255" rows="2" placeholder="O que está incluso, condições, cuidados"></textarea>
@@ -1917,10 +1929,11 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const b=e.target.closest("button[data-acao]");if(!b)return;
       const op=b.dataset.acao; if(!Object.hasOwn(PETNET_CONFIG.rotas,op))return;
       if(!confirm((b.dataset.confirmar||b.textContent.trim())+"?"))return;
-      await executarApi(op,{id:b.dataset.id,oferta:b.dataset.oferta,item:b.dataset.item},undefined,{msg,sucesso:"Alteração registrada no servidor."});
+      await executarApi(op,{id:b.dataset.id,oferta:b.dataset.oferta,item:b.dataset.item},undefined,{msg:msgPerto(b.parentElement,true),sucesso:"Pronto! Alteração salva."});
     });
     lista.addEventListener("submit",async e=>{
       const f=e.target;e.preventDefault();
+      const msg=msgPerto(f);
       if(f.hasAttribute("data-avaliar"))return executarApi("fluxoAvaliar",{id:f.dataset.avaliar},{nota:Number(f.elements.nota.value),comentario:f.elements.comentario.value},{msg,sucesso:"Avaliação registrada."});
       if(f.hasAttribute("data-responder"))return executarApi("fluxoResponder",{id:f.dataset.responder},{texto:f.elements.texto.value},{msg,sucesso:"Resposta publicada."});
       if(f.hasAttribute("data-repetir"))return executarApi("fluxoRepetir",{id:f.dataset.repetir},{semanas:Number(f.elements.semanas.value)},{msg,sucesso:"Repetição ativada. Avisamos quando o próximo pedido for criado."});
@@ -1928,6 +1941,8 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if(f.hasAttribute("data-contra")){
         const valor=lerReais(f.elements.valor.value);
         if(Number.isNaN(valor)||valor<=0)return feedbackApi(msg,"Informe o valor da contraproposta, por exemplo 70,00.");
+        const original=Number(f.dataset.original);
+        if(original>0&&valor>=original)return feedbackApi(msg,`A contraproposta precisa ser menor que o valor da loja (${reais(original)}).`);
         return executarApi("fluxoContra",{id:f.dataset.contra,oferta:f.dataset.oferta},{valor},{msg,sucesso:"Contraproposta enviada. A loja tem até 48 h para responder."});
       }
       if(!f.hasAttribute("data-propor"))return;
@@ -2017,7 +2032,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         acoes = "";
       } else if (propostaDoProprioDono(p, s)) {
         estado = "Proposta inválida";
-        detalhe = "Este pet shop pertence à mesma conta que criou o pedido. Por segurança, você não pode confirmar nem contratar seu próprio estabelecimento para atender este pedido.";
+        detalhe = "Este pet shop é seu. Você não pode aceitar uma proposta do seu próprio pet shop.";
         acoes = "";
       } else if (s.status === "confirmada") {
         estado = "Confirmado por você";
@@ -2124,7 +2139,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           alert("Este pedido já foi confirmado. Não é possível cancelá-lo por aqui.");
           return;
         }
-        if (!confirm("Deseja cancelar este pedido? Ele deixará de aparecer para os pet shops, mas os detalhes e o histórico serão preservados.")) return;
+        if (!confirm("Cancelar este pedido? Os pet shops deixam de vê-lo, mas ele continua no seu histórico.")) return;
 
         pedido.cancelado = true;
         pedido.canceladoEm = new Date().toISOString();
@@ -2136,7 +2151,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           }
         });
         salvar("petnet_pedidos", pedidos);
-        alert("Pedido cancelado. Ele não aparecerá mais para os pet shops e continuará disponível no seu histórico.");
+        alert("Pedido cancelado. Ele continua no seu histórico.");
         desenhar();
         return;
       }
@@ -2149,7 +2164,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       if (!p || !solicitacao || pedidoCancelado(p)) return;
 
       if (propostaDoProprioDono(p, solicitacao)) {
-        alert("Você não pode confirmar uma proposta do seu próprio pet shop para um pedido criado pela mesma conta.");
+        alert("Você não pode aceitar uma proposta do seu próprio pet shop.");
         return;
       }
 
@@ -2157,7 +2172,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         if (solicitacao.status !== "aguardando_cliente") return;
         if (pedidoJaConfirmado(p)) { alert("Este pedido já foi confirmado."); desenhar(); return; }
         const shopAtual = ler("petnet_petshops").find(c => c.id === solicitacao.petshop);
-        if (!shopAtual || !petshopOfereceTodos(p, shopAtual) || !mesmaRegiao(enderecoDoPedido(p), shopAtual.endereco)) { alert("Este pet shop não está mais disponível para o pedido."); return; }
+        if (!shopAtual || !petshopOfereceTodos(p, shopAtual) || !mesmaRegiao(enderecoDoPedido(p), shopAtual.endereco)) { alert("Este pet shop não está mais disponível para este pedido."); return; }
         const outraConfirmada = (p.solicitacoes || []).some((s) => s.id !== solicitacao.id && s.status === "confirmada");
         if (outraConfirmada) {
           alert("Este pedido já foi confirmado com outro pet shop.");
@@ -2175,11 +2190,11 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           s.status = "nao_selecionada";
         });
         salvar("petnet_pedidos", pedidos);
-        alert("Atendimento confirmado! Agora o pet shop poderá acompanhar e concluir os serviços.");
+        alert("Proposta aceita! O pet shop já foi avisado.");
         desenhar();
       } else if (b.dataset.a === "recusar-solicitacao") {
         if (solicitacao.status !== "aguardando_cliente") return;
-        if (!confirm("Deseja recusar esta proposta do pet shop?")) return;
+        if (!confirm("Recusar esta proposta?")) return;
 
         solicitacao.status = "recusada_cliente";
         solicitacao.recusadaEm = new Date().toISOString();
@@ -2199,12 +2214,12 @@ document.addEventListener("submit", e => e.preventDefault(), true);
       const solicitacao = pedido && (pedido.solicitacoes || []).find((s) => s.petshop === petshopId && s.status === "confirmada");
       if (!pedido || !solicitacao) return;
       if (propostaDoProprioDono(pedido, solicitacao)) {
-        alert("Não é possível avaliar um atendimento do seu próprio pet shop no pedido da mesma conta.");
+        alert("Você não pode avaliar o seu próprio pet shop.");
         return;
       }
       const registros = aceitesDaSolicitacao(pedido, solicitacao.id);
       if (!registros.length || !registros.every((a) => a.concluido)) {
-        alert("A avaliação ficará disponível depois que todos os serviços forem concluídos.");
+        alert("Você poderá avaliar quando todos os serviços forem concluídos.");
         return;
       }
       const avaliacoes = ler("petnet_avaliacoes");
@@ -2317,12 +2332,12 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         if (!p || !c || pedidoCancelado(p)) return;
         if (b.dataset.a === "solicitar" && pedidoJaConfirmado(p)) { alert("Este pedido já foi confirmado e não recebe novas propostas."); desenhar(); return; }
         if (b.dataset.a === "solicitar" && !mesmaRegiao(enderecoDoPedido(p), c.endereco)) {
-          alert("Este pedido não pertence à região atendida por este pet shop. Só é possível enviar propostas para clientes da mesma cidade e estado.");
+          alert("Este pedido é de outra cidade. Você só pode enviar propostas para clientes da sua cidade.");
           desenhar();
           return;
         }
         if (pedidoDoMesmoDonoDoPetShop(p, c)) {
-          alert("Este pedido foi criado pela mesma conta deste pet shop. Você não pode enviar proposta nem atender o próprio pedido.");
+          alert("Este pedido é da sua própria conta. Você não pode enviar proposta para ele.");
           desenhar();
           return;
         }
@@ -2336,11 +2351,11 @@ document.addEventListener("submit", e => e.preventDefault(), true);
           return;
         } else if (b.dataset.a === "solicitar") {
           if (!petshopOfereceTodos(p, c)) {
-            alert("Seu pet shop precisa oferecer todos os serviços do pedido para enviar uma solicitação.");
+            alert("Para enviar proposta, seu pet shop precisa oferecer todos os serviços do pedido.");
             return;
           }
           if (temPropostaDoPetShop(p, c.id)) {
-            alert("Este pet shop já enviou uma proposta para este pedido.");
+            alert("Você já enviou uma proposta para este pedido.");
             return;
           }
 
@@ -2520,7 +2535,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         const p = pedidos.find((x) => x.id === b.dataset.id);
         if (!p || pedidoCancelado(p)) return;
         if (pedidoDoMesmoDonoDoPetShop(p, c)) {
-          alert("Este pedido foi criado pela mesma conta deste pet shop. O estabelecimento não pode atender o próprio pedido.");
+          alert("Este pedido é da sua própria conta. Seu pet shop não pode atendê-lo.");
           desenhar();
           return;
         }
@@ -2729,7 +2744,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         try {
           const dto=dtoUsuario({nome,telefone,email,endereco});
           const alterouEmail=email!==conta.email;
-          return await executarApi("perfil", {id:DONO}, dto, {msg,senhaConfirmacao:senha,sucesso:alterouEmail?"Perfil atualizado. Entre novamente com o novo e-mail.":"Perfil atualizado no servidor.",destino:alterouEmail?"index.html":null,depois:()=>{if(alterouEmail)limparSessao();}});
+          return await executarApi("perfil", {id:DONO}, dto, {msg,senhaConfirmacao:senha,sucesso:alterouEmail?"Perfil atualizado. Entre novamente com o novo e-mail.":"Perfil atualizado.",destino:alterouEmail?"index.html":null,depois:()=>{if(alterouEmail)limparSessao();}});
         } catch(e) {feedbackApi(msg,e.message);return;}
       }
       if (!senha || senha !== conta.senha) { msg.textContent = "Senha atual incorreta. As alterações não foram salvas."; senhaCampo.value = ""; senhaCampo.focus(); return; }
@@ -2900,7 +2915,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         raca: document.getElementById("pet-raca").value.trim(),
         medico: document.getElementById("pet-medico").value.trim(),
       };
-      if(API) {try {return await executarApi(editarId?"petEditar":"petCriar",editarId?{id:editarId}:{},dtoPet({nome,peso,especie,raca,medico:petSalvo.medico,nasc:campoNascimento.value},petEdicao),{msg,sucesso:editarId?"Pet atualizado no servidor.":"Pet registrado no servidor.",destino:"meus-pets.html",depois:salvarFotoPet});}catch(e){feedbackApi(msg,e.message);return;}}
+      if(API) {try {return await executarApi(editarId?"petEditar":"petCriar",editarId?{id:editarId}:{},dtoPet({nome,peso,especie,raca,medico:petSalvo.medico,nasc:campoNascimento.value},petEdicao),{msg,sucesso:editarId?"Pet atualizado.":"Pet cadastrado!",destino:"meus-pets.html",depois:salvarFotoPet});}catch(e){feedbackApi(msg,e.message);return;}}
       if (editarId) pets[indice] = { ...pets[indice], ...petSalvo }; else pets.push(petSalvo);
       salvar("petnet_pets", pets);
       if (editarId) { msg.className = "msg ok"; msg.innerHTML = 'Pet atualizado! <a href="meus-pets.html"><u>Voltar para Meus pets</u></a>.'; return; }
@@ -3003,7 +3018,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
 
       const lt = API ? { ...lerLevaTraz(form), ...lerPaginaLoja(form) } : {};
       if (lt.erro) { msg.textContent = lt.erro; return; }
-      if (API) {try {return await executarApi("shopCriar",{},dtoShop({nome,cnpj:cnpj.value,telefone,endereco,tipos,...lt}),{msg,sucesso:"Pet shop registrado no servidor.",destino:"meus-petshops.html"});}catch(e){feedbackApi(msg,e.message);return;}}
+      if (API) {try {return await executarApi("shopCriar",{},dtoShop({nome,cnpj:cnpj.value,telefone,endereco,tipos,...lt}),{msg,sucesso:"Pet shop cadastrado! Agora você pode usar o modo pet shop.",destino:"meus-petshops.html"});}catch(e){feedbackApi(msg,e.message);return;}}
       const casas = ler("petnet_petshops");
       const duplicado = casas.some((c) => cnpjLimpo(c.cnpj) === cnpjNumero);
       if (duplicado) { msg.textContent = "Já existe um pet shop cadastrado com este CNPJ."; return; }
@@ -3125,7 +3140,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         f.elements.logradouro.maxLength=255; f.elements.logradouro.previousElementSibling.textContent="Endereço (até 255 caracteres)";
 
       });
-      lista.querySelectorAll(".petshop-excluir .dica").forEach(p=>p.textContent="Se este pet shop já tiver propostas registradas, o servidor pode impedir a exclusão.");
+      lista.querySelectorAll(".petshop-excluir .dica").forEach(p=>p.textContent="Se este pet shop já tiver propostas, talvez não seja possível excluí-lo.");
     }
     lista.addEventListener("input", (e) => {
       const campo = e.target.closest('input[name="cnpj"]');
@@ -3199,7 +3214,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         }
         const lt = API ? { ...lerLevaTraz(formEditar), ...lerPaginaLoja(formEditar) } : {};
         if (lt.erro) { feedbackApi(feedback, lt.erro); return; }
-        if (API) {try {const dto=dtoShop({nome,cnpj,telefone,endereco,tipos,...lt},anterior);return await executarApi("shopEditar",{id},dto,{msg:feedback,senhaConfirmacao:senha,sucesso:"Pet shop atualizado no servidor."});}catch(e){feedbackApi(feedback,e.message);return;}}
+        if (API) {try {const dto=dtoShop({nome,cnpj,telefone,endereco,tipos,...lt},anterior);return await executarApi("shopEditar",{id},dto,{msg:feedback,senhaConfirmacao:senha,sucesso:"Pet shop atualizado."});}catch(e){feedbackApi(feedback,e.message);return;}}
         casas[indice] = { ...casas[indice], nome, cnpj, telefone, tipos, endereco };
         salvar("petnet_petshops", casas);
         aviso.className = "msg ok";
@@ -3213,7 +3228,7 @@ document.addEventListener("submit", e => e.preventDefault(), true);
         (formExcluir || formEditar).elements.senha.value = "";
         return;
       }
-      if (!confirm(API ? "Tem certeza de que deseja excluir este pet shop do servidor?" : "Tem certeza de que deseja excluir este pet shop? O histórico de pedidos e avaliações será preservado, mas o estabelecimento deixará de aparecer na sua conta.")) return;
+      if (!confirm(API ? "Excluir este pet shop? Essa ação não pode ser desfeita." : "Tem certeza de que deseja excluir este pet shop? O histórico de pedidos e avaliações será preservado, mas o estabelecimento deixará de aparecer na sua conta.")) return;
 
       if(API) {try {return await executarApi("shopRemover",{id},undefined,{msg:feedback,senhaConfirmacao:senha,sucesso:"Pet shop excluído."});}catch(e){feedbackApi(feedback,e.message);return;}}
       casas.splice(indice, 1);
